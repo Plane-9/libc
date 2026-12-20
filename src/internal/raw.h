@@ -9,9 +9,10 @@ typedef long unsigned int sysarg_t;
 #define SYS_CLOSE 4
 #define SYS_BRK 5
 #define SYS_SPAWN 6
+#define SYS_SEEK 7
 #define SYS_CREATE 8
 #define SYS_REMOVE 9
-#define SYS_READSYM 8
+#define SYS_READSYM 10
 #define SYS_PIPE 13
 #define SYS_STAT 15
 #define SYS_FSTAT 16
@@ -43,6 +44,7 @@ sysarg_t __sys_read(sysarg_t fd, sysarg_t buf, sysarg_t buf_len,
                     sysarg_t offset);
 sysarg_t __sys_open(sysarg_t path_ptr, sysarg_t path_len, sysarg_t flags);
 sysarg_t __sys_close(sysarg_t fd);
+sysarg_t __sys_seek(sysarg_t fd, sysarg_t offset, sysarg_t whence);
 sysarg_t __sys_brk(sysarg_t addr);
 sysarg_t __sys_spawn(sysarg_t path_ptr, sysarg_t path_len, sysarg_t args_ptr,
                      sysarg_t args_len, sysarg_t fdmap_ptr, sysarg_t fdmap_len);

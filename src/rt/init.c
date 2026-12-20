@@ -1,13 +1,15 @@
+#include "stdio/stdio.h"
+#include <errno.h>
 #include <stdint.h>
 #include <stdlib.h>
-
-#include "internal/syscall.h"
-#include "stdio/stdio.h"
+#include <string.h>
 
 int main(int argc, char **argv, char **envp);
 void __init_tls(const uint64_t *aux);
 
 char **environ;
+char *program_invocation_name = "";
+char *program_invocation_short_name = "";
 
 _Noreturn void __libc_start(uint64_t *sp) {
   int argc = (int)sp[0];
@@ -19,6 +21,12 @@ _Noreturn void __libc_start(uint64_t *sp) {
     p++;
   __init_tls((const uint64_t *)(p + 1));
 
+  if (argc > 0 && argv[0]) {
+    char *slash = strrchr(argv[0], '/');
+    program_invocation_name = argv[0];
+    program_invocation_short_name = slash ? slash + 1 : argv[0];
+  }
+
   __init_stdio();
 
   int ret = main(argc, argv, environ);
@@ -27,11 +35,3 @@ _Noreturn void __libc_start(uint64_t *sp) {
 
   exit(ret);
 }
-
-_Noreturn void _exit(int status) {
-  __exit(status, 0);
-  for (;;)
-    ;
-}
-
-_Noreturn void exit(int status) { _exit(status); }

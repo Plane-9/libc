@@ -37,6 +37,10 @@ int64_t __open(const char *path, uint32_t flags) {
 
 int64_t __close(uint32_t fd) { return RET(__sys_close(ARG(fd))); }
 
+int64_t __seek(uint32_t fd, int64_t offset, int whence) {
+  return RET(__sys_seek(ARG(fd), ARG(offset), ARG(whence)));
+}
+
 void *__brk(void *addr) { return (void *)__sys_brk(PTR(addr)); }
 
 int64_t __spawn(const char *path, const char *args, size_t args_len,

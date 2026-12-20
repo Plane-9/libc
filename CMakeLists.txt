@@ -24,27 +24,82 @@ add_library(c STATIC
 
     src/internal/raw.c
     src/internal/syscall.c
+    src/internal/path.c
 
     src/mem/malloc.c
 
+    src/unistd/exit.c
     src/unistd/file.c
-    src/unistd/isatty.c
+    src/unistd/unistd.c
+    src/unistd/process.c
+    src/unistd/exec.c
+    src/unistd/misc.c
+    src/unistd/getopt.c
+
+    src/assert/assert.c
+    src/inttypes/inttypes.c
+
+    src/stdlib/exit.c
+    src/stdlib/strtol.c
+    src/stdlib/misc.c
+    src/stdlib/rand.c
+    src/stdlib/env.c
+    src/stdlib/mkstemp.c
+    src/stdlib/strtod.c
+
+    src/search/tsearch.c
 
     src/string/memcmp.c
     src/string/memcpy.c
     src/string/memset.c
-    src/string/strchr.c
     src/string/strlen.c
+    src/string/string.c
+    src/string/strerror.c
 
     src/stdio/file.c
     src/stdio/fs.c
     src/stdio/io.c
+    src/stdio/printf.c
+    src/stdio/scanf.c
+
+    src/ctype/ctype.c
+
+    src/locale/locale.c
+
+    src/stat/stat.c
+    src/dirent/dirent.c
+    src/termios/termios.c
+    src/termios/ioctl.c
+    src/signal/signal.c
+
+    src/wchar/multibyte.c
+    src/wchar/wstring.c
+    src/wchar/wconvert.c
+    src/wchar/wstdio.c
+    src/wchar/wctype.c
+
+    src/pwd/pwd.c
+    src/libgen/libgen.c
+    src/wait/wait.c
+    src/utime/utime.c
 
     src/errno/errno.c
+
+    src/time/time.c
 
     src/rt/init.c
     src/rt/tls.c
 )
+
+# musl's math and fenv
+file(GLOB MATH_SOURCES CONFIGURE_DEPENDS
+    src/math/*.c src/math/x86_64/*.c src/math/x86_64/*.s
+    src/fenv/*.c src/fenv/*.s)
+# Included by their x86_64 versions.
+list(FILTER MATH_SOURCES EXCLUDE REGEX "src/math/fmaf?\\.c$")
+target_sources(c PRIVATE ${MATH_SOURCES})
+set_source_files_properties(${MATH_SOURCES} PROPERTIES
+    COMPILE_OPTIONS "$<$<COMPILE_LANGUAGE:C>:-include;${CMAKE_CURRENT_SOURCE_DIR}/src/math/features.h;-ffp-contract=off;-fexcess-precision=standard;-frounding-math;-w>")
 
 target_include_directories(c
     PUBLIC

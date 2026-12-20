@@ -22,6 +22,10 @@ sysarg_t __sys_close(sysarg_t fd) {
   return __syscall_ret(__syscall(SYS_CLOSE, fd, 0, 0, 0, 0, 0));
 }
 
+sysarg_t __sys_seek(sysarg_t fd, sysarg_t offset, sysarg_t whence) {
+  return __syscall_ret(__syscall(SYS_SEEK, fd, offset, whence, 0, 0, 0));
+}
+
 sysarg_t __sys_brk(sysarg_t addr) {
   return __syscall_ret(__syscall(SYS_BRK, addr, 0, 0, 0, 0, 0));
 }

@@ -100,6 +100,8 @@ int64_t __read(uint32_t fd, void *buf, size_t len, uint64_t offset);
 
 int64_t __open(const char *path, uint32_t flags);
 int64_t __close(uint32_t fd);
+/* Returns the new position; whence is SEEK_SET, SEEK_CUR or SEEK_END. */
+int64_t __seek(uint32_t fd, int64_t offset, int whence);
 void *__brk(void *addr);
 
 // Deprecated: use __spawn and __exec instead.
