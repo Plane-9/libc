@@ -1,0 +1,58 @@
+#include "internal/path.h"
+#include "unistd/internal.h"
+#include <errno.h>
+#include <signal.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/wait.h>
+#include <unistd.h>
+
+#define KILLED (-1)
+
+static int encode(long code) {
+  return code == KILLED ? SIGKILL : (int)(code & 0xff) << 8;
+}
+
+/* A file with no such child to wait for does not exist. */
+static int read_wait(const char *path, char *text, size_t cap) {
+  if (__read_text(path, text, cap) < 0) {
+    if (errno == ENOENT)
+      errno = ECHILD;
+    return -1;
+  }
+  return 0;
+}
+
+pid_t waitpid(pid_t pid, int *status, int options) {
+  if (options & ~(WNOHANG | WUNTRACED | WCONTINUED)) {
+    errno = EINVAL;
+    return -1;
+  }
+  int nohang = options & WNOHANG;
+  const char *suffix = nohang ? ".nohang" : "";
+  if (pid == 0 && (pid = -getpgrp()) > 0)
+    return -1;
+
+  char path[48], text[48];
+  if (pid == -1) {
+    strcpy(path, "/proc/self/wait/any");
+    strcat(path, suffix);
+  } else if (pid < 0) {
+    __join_num(path, "/proc/self/wait/g", (unsigned)-pid, suffix);
+  } else {
+    __join_num(path, "/proc/self/wait/", (unsigned)pid, suffix);
+  }
+  if (read_wait(path, text, sizeof text) < 0)
+    return -1;
+
+  char *end = text;
+  if (pid < 0 || nohang)
+    pid = (pid_t)strtol(text, &end, 10);
+  if (!pid) /* they all still run */
+    return 0;
+  if (status)
+    *status = encode(strtol(end, NULL, 10));
+  return pid;
+}
+
+pid_t wait(int *status) { return waitpid(-1, status, 0); }
