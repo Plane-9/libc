@@ -1,0 +1,14 @@
+CompileFlags:
+  CompilationDatabase: build
+  Remove:
+    - -fno-tree-loop-distribute-patterns
+  Add:
+    - --target=x86_64-elf
+    - -ffreestanding
+    - -fno-builtin
+    - -fno-stack-protector
+    - -fno-pic
+    - -mno-red-zone
+    - -Wall
+    - -Wextra
+    - -Iinclude
