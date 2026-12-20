@@ -1,0 +1,83 @@
+#include <errno.h>
+#include <string.h>
+
+char *strerror(int e) {
+  switch (e) {
+  case 0:
+    return "Success";
+  case EPERM:
+    return "Operation not permitted";
+  case ENOENT:
+    return "No such file or directory";
+  case EINTR:
+    return "Interrupted";
+  case EIO:
+    return "I/O error";
+  case E2BIG:
+    return "Argument list too long";
+  case ENOEXEC:
+    return "Exec format error";
+  case EBADF:
+    return "Bad file descriptor";
+  case EAGAIN:
+    return "Resource temporarily unavailable";
+  case ENOMEM:
+    return "Out of memory";
+  case EFAULT:
+    return "Bad address";
+  case EEXIST:
+    return "File exists";
+  case EXDEV:
+    return "Cross-device link";
+  case ENOTDIR:
+    return "Not a directory";
+  case EISDIR:
+    return "Is a directory";
+  case EINVAL:
+    return "Invalid argument";
+  case ENOTTY:
+    return "Not a terminal";
+  case EFBIG:
+    return "File too large";
+  case ENOSPC:
+    return "No space left on device";
+  case ESPIPE:
+    return "Illegal seek";
+  case EPIPE:
+    return "Broken pipe";
+  case EDOM:
+    return "Argument out of domain";
+  case ERANGE:
+    return "Result out of range";
+  case ENAMETOOLONG:
+    return "File name too long";
+  case ESRCH:
+    return "No such process";
+  case EACCES:
+    return "Permission denied";
+  case ECHILD:
+    return "No child processes";
+  case EBUSY:
+    return "Device or resource busy";
+  case ENODEV:
+    return "No such device";
+  case EMFILE:
+    return "Too many open files";
+  case ELOOP:
+    return "Too many levels of symbolic links";
+  case EOPNOTSUPP:
+    return "Operation not supported";
+  case ENOSYS:
+    return "Function not implemented";
+  case ENOTEMPTY:
+    return "Directory not empty";
+  case EOVERFLOW:
+    return "Value too large";
+  case EILSEQ:
+    return "Illegal byte sequence";
+  case ETIMEDOUT:
+    return "Timed out";
+  default:
+    return "Unknown error";
+  }
+}

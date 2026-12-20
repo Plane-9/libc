@@ -1,5 +1,6 @@
 #include "internal/syscall.h"
 #include <errno.h>
+#include <limits.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -13,6 +14,8 @@ enum {
   F_ERR = 8,
   F_OWNBUF = 16,
   F_STATIC = 32,
+  F_NOSEEK = 64,
+  F_APPEND = 128,
 };
 
 struct FILE {
@@ -22,11 +25,12 @@ struct FILE {
 
   uint8_t *buf;
   size_t buf_size;
-  size_t rpos, rend; /* unread input: buf[rpos..rend) */
-  size_t wpos;       /* pending output: buf[0..wpos)  */
-  uint8_t unbuf[1];  /* backing store for _IONBF reads */
+  size_t rpos, rend;
+  size_t wpos;
+  uint64_t off;
+  uint8_t unbuf[1];
 
-  FILE *prev, *next; /* list of open streams */
+  FILE *prev, *next;
 };
 
 static FILE *open_files;
@@ -48,13 +52,55 @@ static void list_remove(FILE *f) {
     f->next->prev = f->prev;
 }
 
-static FILE __stdin = {
-    .fd = 0, .flags = F_CANREAD | F_STATIC, .buffering_mode = _IOFBF};
-static FILE __stdout = {
-    .fd = 1, .flags = F_CANWRITE | F_STATIC, .buffering_mode = _IOFBF};
-static FILE __stderr = {
-    .fd = 2, .flags = F_CANWRITE | F_STATIC, .buffering_mode = _IONBF};
+static FILE __stdin = {.fd = 0,
+                       .flags = F_CANREAD | F_STATIC | F_NOSEEK,
+                       .buffering_mode = _IOFBF};
+static FILE __stdout = {.fd = 1,
+                        .flags = F_CANWRITE | F_STATIC | F_NOSEEK,
+                        .buffering_mode = _IOFBF};
+static FILE __stderr = {.fd = 2,
+                        .flags = F_CANWRITE | F_STATIC | F_NOSEEK,
+                        .buffering_mode = _IONBF};
 FILE *stdin = &__stdin, *stdout = &__stdout, *stderr = &__stderr;
+
+void __init_stdio(void) {
+  __stdout.buffering_mode = isatty(1) ? _IOLBF : _IOFBF;
+  list_add(&__stdin);
+  list_add(&__stdout);
+  list_add(&__stderr);
+}
+
+void __exit_stdio(void) { fflush(NULL); }
+
+static int refresh_size(FILE *f) {
+  int saved = errno;
+  __stat_t st;
+  int r = __fstat(f->fd, &st);
+  if (r >= 0)
+    f->off = st.size;
+  errno = saved;
+  return r < 0 ? -1 : 0;
+}
+
+static int64_t raw_write(FILE *f, const void *p, size_t n) {
+  int64_t r = __write(f->fd, p, n, __CURRENT_OFFSET);
+  if (r > 0) {
+    if (f->flags & F_APPEND)
+      refresh_size(f);
+    else
+      f->off += (uint64_t)r;
+  }
+  return r;
+}
+
+static int raw_seek(FILE *f, uint64_t pos) {
+  if (__seek(f->fd, (int64_t)pos, SEEK_SET) < 0)
+    return -1;
+  f->off = pos;
+  return 0;
+}
+
+/* ---------- buffering ---------- */
 
 static int ensure_buf(FILE *f) {
   if (f->buf)
@@ -76,7 +122,7 @@ static int ensure_buf(FILE *f) {
 static int flush_write(FILE *f) {
   size_t done = 0;
   while (done < f->wpos) {
-    int64_t n = __write(f->fd, f->buf + done, f->wpos - done, __CURRENT_OFFSET);
+    int64_t n = raw_write(f, f->buf + done, f->wpos - done);
     if (n < 0 && errno == EINTR)
       continue;
     if (n <= 0) {
@@ -88,6 +134,13 @@ static int flush_write(FILE *f) {
   }
   f->wpos = 0;
   return 0;
+}
+
+static void drop_read(FILE *f) {
+  size_t unread = f->rend - f->rpos;
+  if (unread && !(f->flags & F_NOSEEK) && f->off >= unread)
+    raw_seek(f, f->off - unread);
+  f->rpos = f->rend = 0;
 }
 
 static int fill_read(FILE *f) {
@@ -108,6 +161,7 @@ static int fill_read(FILE *f) {
     }
     f->rpos = 0;
     f->rend = (size_t)n;
+    f->off += (uint64_t)n;
     return 0;
   }
 }
@@ -127,14 +181,15 @@ size_t fwrite(const void *restrict ptr, size_t size, size_t nmemb,
     f->flags |= F_ERR;
     return 0;
   }
-  f->rpos = f->rend = 0; /* drop unread input */
+  if (f->rend)
+    drop_read(f);
 
   const uint8_t *p = ptr;
   size_t left = total;
 
   if (f->buffering_mode == _IONBF) {
     while (left) {
-      int64_t n = __write(f->fd, p, left, __CURRENT_OFFSET);
+      int64_t n = raw_write(f, p, left);
       if (n < 0 && errno == EINTR)
         continue;
       if (n <= 0) {
@@ -213,8 +268,24 @@ size_t fread(void *restrict ptr, size_t size, size_t nmemb, FILE *restrict f) {
   return got / size;
 }
 
+int ungetc(int c, FILE *f) {
+  if (c == EOF || !(f->flags & F_CANREAD))
+    return EOF;
+  if (f->wpos && flush_write(f) == EOF)
+    return EOF;
+  ensure_buf(f);
+  if (f->rpos == 0) {
+    if (f->rend != 0)
+      return EOF;          /* buffer full of unread data: no room */
+    f->rpos = f->rend = 1; /* empty buffer: make room for one byte */
+  }
+  f->buf[--f->rpos] = (uint8_t)c;
+  f->flags &= ~F_EOF;
+  return (unsigned char)c;
+}
+
 int fflush(FILE *f) {
-  if (!f) { /* flush every open stream */
+  if (!f) { /* flush the output of every open stream */
     int r = 0;
     for (FILE *s = open_files; s; s = s->next)
       if (s->wpos && flush_write(s) == EOF)
@@ -223,9 +294,124 @@ int fflush(FILE *f) {
   }
   if (f->wpos)
     return flush_write(f);
-  f->rpos = f->rend =
-      0; /* NOTE: this should also seek back by the unread amount */
+  drop_read(f); /* input stream: seek back over what was buffered */
   return 0;
+}
+
+/* ---------- positioning ---------- */
+
+static long long logical_pos(FILE *f) {
+  if (f->wpos)
+    return (long long)(f->off + f->wpos);
+  size_t unread = f->rend - f->rpos;
+  return f->off >= unread ? (long long)(f->off - unread) : 0;
+}
+
+int fseek(FILE *f, long offset, int whence) {
+  if (f->wpos && flush_write(f) == EOF)
+    return -1;
+  if (f->flags & F_NOSEEK) {
+    errno = ESPIPE;
+    return -1;
+  }
+
+  long long target;
+  switch (whence) {
+  case SEEK_SET:
+    target = offset;
+    break;
+  case SEEK_CUR:
+    target = logical_pos(f) + offset;
+    break;
+  case SEEK_END: {
+    __stat_t st;
+    if (__fstat(f->fd, &st) < 0)
+      return -1;
+    target = (long long)st.size + offset;
+    break;
+  }
+  default:
+    errno = EINVAL;
+    return -1;
+  }
+  if (target < 0) {
+    errno = EINVAL;
+    return -1;
+  }
+
+  f->rpos = f->rend = 0;
+  if (raw_seek(f, (uint64_t)target) < 0)
+    return -1;
+  f->flags &= ~F_EOF;
+  return 0;
+}
+
+long ftell(FILE *f) {
+  if (f->flags & F_NOSEEK) {
+    errno = ESPIPE;
+    return -1;
+  }
+  return (long)logical_pos(f);
+}
+
+void rewind(FILE *f) {
+  fseek(f, 0, SEEK_SET);
+  f->flags &= ~F_ERR;
+}
+
+int fgetpos(FILE *restrict f, fpos_t *restrict pos) {
+  if (f->flags & F_NOSEEK) {
+    errno = ESPIPE;
+    return -1;
+  }
+  *pos = logical_pos(f);
+  return 0;
+}
+
+int fsetpos(FILE *f, const fpos_t *pos) {
+  if (*pos < 0 || *pos > LONG_MAX) {
+    errno = EINVAL;
+    return -1;
+  }
+  return fseek(f, (long)*pos, SEEK_SET);
+}
+
+int feof(FILE *f) { return (f->flags & F_EOF) != 0; }
+int ferror(FILE *f) { return (f->flags & F_ERR) != 0; }
+void clearerr(FILE *f) { f->flags &= ~(F_EOF | F_ERR); }
+void __fseterr(FILE *f) { f->flags |= F_ERR; }
+int fileno(FILE *f) { return (int)f->fd; }
+
+int setvbuf(FILE *restrict f, char *restrict buf, int mode, size_t size) {
+  if (mode != _IOFBF && mode != _IOLBF && mode != _IONBF)
+    return -1;
+  if (f->rpos != f->rend)
+    return -1; /* unread input would be lost */
+  if (f->wpos && flush_write(f) == EOF)
+    return -1;
+
+  if (f->flags & F_OWNBUF)
+    free(f->buf);
+  f->flags &= ~F_OWNBUF;
+  f->buf = NULL;
+  f->buf_size = 0;
+  f->rpos = f->rend = 0;
+  f->buffering_mode = mode;
+
+  if (mode != _IONBF && size > 0) {
+    if (buf) {
+      f->buf = (uint8_t *)buf;
+      f->buf_size = size;
+    } else if ((f->buf = malloc(size))) {
+      f->buf_size = size;
+      f->flags |= F_OWNBUF;
+    } /* on failure: lazy default */
+  }
+  return 0;
+}
+
+void setbuf(FILE *restrict f, char *restrict buf) {
+  setvbuf(f, buf, buf ? _IOFBF : _IONBF, BUFSIZ);
 }
 
 static int parse_mode(const char *mode, uint32_t *open_flags,
@@ -243,7 +429,7 @@ static int parse_mode(const char *mode, uint32_t *open_flags,
     break;
   case 'a':
     *open_flags = __OPEN_FLAG_WRITE | __OPEN_FLAG_CREATE | __OPEN_FLAG_APPEND;
-    *fflags = F_CANWRITE;
+    *fflags = F_CANWRITE | F_APPEND;
     break;
   default:
     return -1;
@@ -252,7 +438,39 @@ static int parse_mode(const char *mode, uint32_t *open_flags,
     *open_flags |= __OPEN_FLAG_READ | __OPEN_FLAG_WRITE;
     *fflags |= F_CANREAD | F_CANWRITE;
   }
+  if (*mode == 'w' && strchr(mode, 'x'))
+    *open_flags |= __OPEN_FLAG_EXCL; /* the kernel currently ignores this bit */
   return 0;
+}
+
+static FILE *make_file(uint32_t fd, uint32_t fflags) {
+  FILE *f = calloc(1, sizeof *f);
+  if (!f)
+    return NULL;
+  f->fd = fd;
+  f->flags = fflags;
+
+  int tty = isatty((int)fd);
+  f->buffering_mode = tty ? _IOLBF : _IOFBF;
+
+  __stat_t st;
+  if (tty || __fstat(fd, &st) < 0) {
+    f->flags |= F_NOSEEK; /* tty, pipe or anything without a node */
+  } else if (fflags & F_APPEND) {
+    if (fflags & F_CANREAD)
+      raw_seek(f, 0); /* "a+" reads start at the beginning */
+    else
+      f->off = st.size;
+  } else {
+    /* fdopen may receive a descriptor that is already past the start */
+    int saved = errno;
+    int64_t pos = __seek(fd, 0, SEEK_CUR);
+    if (pos > 0)
+      f->off = (uint64_t)pos;
+    errno = saved;
+  }
+  list_add(f);
+  return f;
 }
 
 FILE *fopen(const char *restrict filename, const char *restrict mode) {
@@ -266,53 +484,27 @@ FILE *fopen(const char *restrict filename, const char *restrict mode) {
   if (fd < 0)
     return NULL;
 
-  FILE *f = calloc(1, sizeof *f);
+  FILE *f = make_file((uint32_t)fd, fflags);
   if (!f) {
+    int saved = errno;
     __close((uint32_t)fd);
+    errno = saved;
     return NULL;
   }
-  f->fd = (uint32_t)fd;
-  f->flags = fflags;
-  f->buffering_mode = isatty((int)fd) ? _IOLBF : _IOFBF;
-  list_add(f);
   return f;
 }
 
-int ungetc(int c, FILE *f) {
-  if (c == EOF || !(f->flags & F_CANREAD))
-    return EOF;
-  if (f->wpos && flush_write(f) == EOF)
-    return EOF;
-  if (!f->buf)
-    ensure_buf(f);
-  if (f->rpos == 0) {
-    if (f->rend != 0)
-      return EOF;          /* buffer full of unread data: no room */
-    f->rpos = f->rend = 1; /* empty buffer: make room for one byte */
-  }
-  f->buf[--f->rpos] = (uint8_t)c;
-  f->flags &= ~F_EOF;
-  return (unsigned char)c;
-}
-
-FILE *freopen(const char *restrict filename, const char *restrict mode,
-              FILE *restrict stream) {
-  if (!stream)
-    return fopen(filename, mode);
-  fflush(stream);
-  __close(stream->fd);
+FILE *fdopen(int fd, const char *mode) {
   uint32_t oflags, fflags;
+  if (fd < 0) {
+    errno = EBADF;
+    return NULL;
+  }
   if (parse_mode(mode, &oflags, &fflags) < 0) {
     errno = EINVAL;
     return NULL;
   }
-  int64_t fd = __open(filename, oflags);
-  if (fd < 0)
-    return NULL;
-  stream->fd = (uint32_t)fd;
-  stream->flags = fflags;
-  stream->rpos = stream->rend = 0;
-  return stream;
+  return make_file((uint32_t)fd, fflags);
 }
 
 int fclose(FILE *f) {
@@ -328,12 +520,3 @@ int fclose(FILE *f) {
     free(f);
   return r;
 }
-
-void __init_stdio(void) {
-  __stdout.buffering_mode = isatty(1) ? _IOLBF : _IOFBF;
-  list_add(&__stdin);
-  list_add(&__stdout);
-  list_add(&__stderr);
-}
-
-void __exit_stdio(void) { fflush(NULL); }
