@@ -1,0 +1,1 @@
+if test "$prefix" = NONE; then prefix=/usr; fi

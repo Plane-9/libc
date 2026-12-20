@@ -1,0 +1,25 @@
+#!/bin/sh
+# Run an autotools configure script for Plane9.
+# Usage: plane9-configure path/to/configure [options]
+set -eu
+
+[ $# -ge 1 ] || { echo "usage: $0 path/to/configure [options]" >&2; exit 2; }
+configure=$1
+shift
+bin=$(cd "$(dirname "$0")" && pwd)
+target=x86_64-unknown-plane9
+
+find "$(dirname "$configure")" -name config.sub -type f | while read -r sub; do
+    grep -q 'plane9-configure' "$sub" && continue
+    # Answer for *-plane9 before config.sub validates the OS name.
+    sed -i '1a\
+# Added by plane9-configure.\
+case ${1-} in *-plane9) case $1 in *-*-plane9) echo "$1" ;; *) echo "${1%-plane9}-unknown-plane9" ;; esac; exit ;; esac' "$sub"
+done
+
+PATH=$bin:$PATH
+CONFIG_SITE=$bin/../share/config.site
+export PATH CONFIG_SITE
+build=$(sh "$(dirname "$configure")/config.guess" 2>/dev/null || gcc -dumpmachine)
+
+exec "$configure" --host=$target --build="$build" --prefix=/usr "$@"

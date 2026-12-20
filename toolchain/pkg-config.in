@@ -1,0 +1,5 @@
+#!/bin/sh
+export PKG_CONFIG_DIR=
+export PKG_CONFIG_SYSROOT_DIR="@SYSROOT@"
+export PKG_CONFIG_LIBDIR="@SYSROOT@/usr/lib/pkgconfig:@SYSROOT@/usr/share/pkgconfig"
+exec pkg-config --static "$@"
