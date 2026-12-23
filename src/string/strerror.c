@@ -81,3 +81,17 @@ char *strerror(int e) {
     return "Unknown error";
   }
 }
+
+int strerror_r(int errnum, char *buf, size_t len) {
+  const char *msg = strerror(errnum);
+  size_t n = strlen(msg);
+  if (n >= len) {
+    if (len) {
+      memcpy(buf, msg, len - 1);
+      buf[len - 1] = '\0';
+    }
+    return ERANGE;
+  }
+  memcpy(buf, msg, n + 1);
+  return 0;
+}

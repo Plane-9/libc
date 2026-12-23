@@ -29,9 +29,5 @@ _Noreturn void __libc_start(uint64_t *sp) {
 
   __init_stdio();
 
-  int ret = main(argc, argv, environ);
-
-  __exit_stdio();
-
-  exit(ret);
+  exit(main(argc, argv, environ));
 }

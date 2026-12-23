@@ -149,7 +149,7 @@ int fcntl(int fd, int cmd, ...) {
   }
   switch (cmd) {
   case F_DUPFD:
-  case F_DUPFD_CLOEXEC:
+  case F_DUPFD_CLOEXEC: {
     if (arg < 0 || arg >= getdtablesize()) {
       errno = EINVAL;
       return -1;
@@ -160,10 +160,16 @@ int fcntl(int fd, int cmd, ...) {
       errno = EMFILE;
       return -1;
     }
-    return dup_via_ctrl(fd, arg);
+    int copy = dup_via_ctrl(fd, arg);
+    if (copy >= 0 && cmd == F_DUPFD_CLOEXEC &&
+        __fdflags((uint32_t)copy, FD_CLOEXEC) < 0)
+      return -1;
+    return copy;
+  }
   case F_GETFD:
+    return (int)__fdflags((uint32_t)fd, UINT64_MAX);
   case F_SETFD:
-    return 0;
+    return __fdflags((uint32_t)fd, (uint64_t)arg) < 0 ? -1 : 0;
   case F_GETFL:
     return file_flags(fd);
   case F_SETFL: {
@@ -183,28 +189,27 @@ int fcntl(int fd, int cmd, ...) {
   }
 }
 
-int pipe(int fd[2]) {
+int pipe2(int fd[2], int flags) {
+  if (flags & ~O_CLOEXEC) {
+    errno = EINVAL;
+    return -1;
+  }
   uint32_t fds[2];
-  if (__pipe(fds) < 0)
+  if (__pipe(fds, (uint32_t)flags) < 0)
     return -1;
   fd[0] = (int)fds[0];
   fd[1] = (int)fds[1];
   return 0;
 }
 
+int pipe(int fd[2]) { return pipe2(fd, 0); }
+
 ssize_t pread(int fd, void *buf, size_t len, off_t offset) {
   if (offset < 0) {
     errno = EINVAL;
     return -1;
   }
-  off_t old = lseek(fd, 0, SEEK_CUR);
-  if (old < 0)
-    return -1;
-  ssize_t n = (ssize_t)__read((uint32_t)fd, buf, len, (uint64_t)offset);
-  int saved = errno;
-  lseek(fd, old, SEEK_SET);
-  errno = saved;
-  return n;
+  return (ssize_t)__read((uint32_t)fd, buf, len, (uint64_t)offset);
 }
 
 ssize_t pwrite(int fd, const void *buf, size_t len, off_t offset) {
@@ -212,14 +217,7 @@ ssize_t pwrite(int fd, const void *buf, size_t len, off_t offset) {
     errno = EINVAL;
     return -1;
   }
-  off_t old = lseek(fd, 0, SEEK_CUR);
-  if (old < 0)
-    return -1;
-  ssize_t n = (ssize_t)__write((uint32_t)fd, buf, len, (uint64_t)offset);
-  int saved = errno;
-  lseek(fd, old, SEEK_SET);
-  errno = saved;
-  return n;
+  return (ssize_t)__write((uint32_t)fd, buf, len, (uint64_t)offset);
 }
 
 int fsync(int fd) { return __fsync((uint32_t)fd) < 0 ? -1 : 0; }

@@ -10,7 +10,7 @@ static unsigned short value(const char *text, const char *key) {
   size_t n = strlen(key);
   for (const char *line = text; line; line = strchr(line, '\n')) {
     line += *line == '\n';
-    if (strncmp(line, key, n) == 0 && line[n] == ' ')
+    if (strncmp(line, key, n) == 0 && line[n] == '=')
       return (unsigned short)strtoul(line + n + 1, NULL, 10);
   }
   return 0;

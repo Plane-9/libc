@@ -8,6 +8,7 @@
 #define O_TRUNC  8
 #define O_APPEND 16
 #define O_EXCL   32
+#define O_CLOEXEC 64
 
 #define O_ACCMODE 3
 
@@ -18,7 +19,6 @@
 #define F_SETFL 4
 #define F_DUPFD_CLOEXEC 1030
 
-/* Accepted, but the kernel cannot close descriptors on exec. */
 #define FD_CLOEXEC 1
 
 int open(const char *path, int flags, ...);

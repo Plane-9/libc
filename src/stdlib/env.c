@@ -1,8 +1,14 @@
+#include "internal/lock.h"
 #include <errno.h>
 #include <stdlib.h>
 #include <string.h>
 
 static char **owned;
+/* Recursive: putenv can call unsetenv. */
+static __rlock_t lock;
+
+void __env_fork_lock(void) { __rlock(&lock); }
+void __env_fork_unlock(void) { __runlock(&lock); }
 
 static int bad_name(const char *name) {
   return !name || !*name || strchr(name, '=');
@@ -37,7 +43,7 @@ static int append(char *entry) {
   return 0;
 }
 
-int setenv(const char *name, const char *value, int overwrite) {
+static int set_locked(const char *name, const char *value, int overwrite) {
   if (bad_name(name)) {
     errno = EINVAL;
     return -1;
@@ -69,7 +75,7 @@ int setenv(const char *name, const char *value, int overwrite) {
   return 0;
 }
 
-int unsetenv(const char *name) {
+static int unset_locked(const char *name) {
   if (bad_name(name)) {
     errno = EINVAL;
     return -1;
@@ -83,15 +89,36 @@ int unsetenv(const char *name) {
   return 0;
 }
 
-/* The string itself becomes part of the environment. */
-int putenv(char *string) {
+static int put_locked(char *string) {
   char *eq = strchr(string, '=');
   if (!eq)
-    return unsetenv(string);
+    return unset_locked(string);
   char **slot = find(string, (size_t)(eq - string));
   if (slot) {
     *slot = string;
     return 0;
   }
   return append(string);
+}
+
+int setenv(const char *name, const char *value, int overwrite) {
+  __rlock(&lock);
+  int r = set_locked(name, value, overwrite);
+  __runlock(&lock);
+  return r;
+}
+
+int unsetenv(const char *name) {
+  __rlock(&lock);
+  int r = unset_locked(name);
+  __runlock(&lock);
+  return r;
+}
+
+/* The string itself becomes part of the environment. */
+int putenv(char *string) {
+  __rlock(&lock);
+  int r = put_locked(string);
+  __runlock(&lock);
+  return r;
 }

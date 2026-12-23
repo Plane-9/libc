@@ -6,15 +6,18 @@
 #include <unistd.h>
 
 int execve(const char *path, char *const argv[], char *const envp[]) {
-  (void)envp;
   const char *const *args = (const char *const *)argv;
+  const char *const *env = (const char *const *)envp;
   size_t len = __argv_pack(args, NULL, 0);
-  char *packed = malloc(len);
-  if (!packed)
+  size_t env_len = __argv_pack(env, NULL, 0);
+  char *packed = malloc(len + env_len);
+  if (!packed && len + env_len)
     return -1;
   __argv_pack(args, packed, len);
+  __argv_pack(env, packed + len, env_len);
 
-  __exec(path, packed, len); /* returns only on failure */
+  /* returns only on failure */
+  __exec(path, packed, len, packed + len, env_len);
   int saved = errno;
   free(packed);
   errno = saved;

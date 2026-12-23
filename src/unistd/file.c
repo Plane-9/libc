@@ -5,11 +5,6 @@
 #include "internal/syscall.h"
 
 int open(const char *path, int flags, ...) {
-  if ((flags & O_CREAT) && (flags & O_EXCL)) {
-    if (__create_file(path, 0, 0) < 0)
-      return -1;
-    flags &= ~(O_CREAT | O_EXCL);
-  }
   return (int)__open(path, (uint32_t)flags);
 }
 

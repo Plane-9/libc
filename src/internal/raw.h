@@ -30,6 +30,9 @@ typedef long unsigned int sysarg_t;
 #define SYS_NOTIFY 30
 #define SYS_NOTED 31
 #define SYS_TLS 32
+#define SYS_CLOCK 33
+#define SYS_POLL 34
+#define SYS_FDFLAGS 35
 
 sysarg_t __syscall(sysarg_t num, sysarg_t a, sysarg_t b, sysarg_t c, sysarg_t d,
                    sysarg_t e, sysarg_t f);
@@ -46,13 +49,13 @@ sysarg_t __sys_open(sysarg_t path_ptr, sysarg_t path_len, sysarg_t flags);
 sysarg_t __sys_close(sysarg_t fd);
 sysarg_t __sys_seek(sysarg_t fd, sysarg_t offset, sysarg_t whence);
 sysarg_t __sys_brk(sysarg_t addr);
-sysarg_t __sys_spawn(sysarg_t path_ptr, sysarg_t path_len, sysarg_t args_ptr,
-                     sysarg_t args_len, sysarg_t fdmap_ptr, sysarg_t fdmap_len);
+sysarg_t __sys_spawn(sysarg_t args_ptr);
 sysarg_t __sys_create(sysarg_t path_ptr, sysarg_t path_len, sysarg_t args_ptr,
                       sysarg_t args_len);
 sysarg_t __sys_remove(sysarg_t path_ptr, sysarg_t path_len);
 sysarg_t __sys_readsym(sysarg_t path_ptr, sysarg_t path_len, sysarg_t buf_ptr);
-sysarg_t __sys_pipe(sysarg_t fds_ptr);
+sysarg_t __sys_pipe(sysarg_t fds_ptr, sysarg_t flags);
+sysarg_t __sys_fdflags(sysarg_t fd, sysarg_t flags);
 sysarg_t __sys_stat(sysarg_t path_ptr, sysarg_t path_len, sysarg_t stat_ptr);
 sysarg_t __sys_fstat(sysarg_t fd, sysarg_t stat_ptr);
 sysarg_t __sys_rename(sysarg_t old_path_ptr, sysarg_t old_path_len,
@@ -65,7 +68,7 @@ sysarg_t __sys_mmap(sysarg_t len, sysarg_t prot);
 sysarg_t __sys_munmap(sysarg_t addr, sysarg_t len);
 sysarg_t __sys_rfork(sysarg_t flags, sysarg_t stack);
 sysarg_t __sys_exec(sysarg_t path_ptr, sysarg_t path_len, sysarg_t args_ptr,
-                    sysarg_t args_len);
+                    sysarg_t args_len, sysarg_t env_ptr, sysarg_t env_len);
 sysarg_t __sys_setstat(sysarg_t path_ptr, sysarg_t path_len,
                        sysarg_t changes_ptr);
 sysarg_t __sys_futex(sysarg_t addr, sysarg_t op, sysarg_t value,
@@ -73,3 +76,5 @@ sysarg_t __sys_futex(sysarg_t addr, sysarg_t op, sysarg_t value,
 sysarg_t __sys_notify(sysarg_t handler);
 sysarg_t __sys_noted(sysarg_t saved);
 sysarg_t __sys_tls(sysarg_t addr);
+sysarg_t __sys_clock(sysarg_t id);
+sysarg_t __sys_poll(sysarg_t fds_ptr, sysarg_t nfds, sysarg_t timeout_ms);

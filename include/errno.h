@@ -1,6 +1,7 @@
 #pragma once
 
 extern _Thread_local int errno;
+int *__errno_location(void);
 
 extern char *program_invocation_name;
 extern char *program_invocation_short_name;
@@ -33,6 +34,7 @@ extern char *program_invocation_short_name;
 #define EPIPE 32
 #define EDOM 33
 #define ERANGE 34
+#define EDEADLK 35
 #define ENAMETOOLONG 36
 #define ENOSYS 38
 #define ENOTEMPTY 39
@@ -42,3 +44,19 @@ extern char *program_invocation_short_name;
 #define EOPNOTSUPP 95
 #define ENOTSUP EOPNOTSUPP
 #define ETIMEDOUT 110
+#define ENFILE 23
+#define EROFS 30
+#define EMLINK 31
+#define ETXTBSY 26
+#define EADDRINUSE 98
+#define EADDRNOTAVAIL 99
+#define ENETDOWN 100
+#define ENETUNREACH 101
+#define ECONNABORTED 103
+#define ECONNRESET 104
+#define ENOTCONN 107
+#define ECONNREFUSED 111
+#define EHOSTUNREACH 113
+#define EINPROGRESS 115
+#define ESTALE 116
+#define EDQUOT 122

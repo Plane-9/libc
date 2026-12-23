@@ -2,6 +2,8 @@
 
 _Thread_local int errno;
 
+int *__errno_location(void) { return &errno; }
+
 long __syscall_ret(long ret) {
   if (ret < 0) {
     errno = (int)-ret;

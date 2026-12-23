@@ -30,11 +30,8 @@ sysarg_t __sys_brk(sysarg_t addr) {
   return __syscall_ret(__syscall(SYS_BRK, addr, 0, 0, 0, 0, 0));
 }
 
-sysarg_t __sys_spawn(sysarg_t path_ptr, sysarg_t path_len, sysarg_t args_ptr,
-                     sysarg_t args_len, sysarg_t fdmap_ptr,
-                     sysarg_t fdmap_len) {
-  return __syscall_ret(__syscall(SYS_SPAWN, path_ptr, path_len, args_ptr,
-                                 args_len, fdmap_ptr, fdmap_len));
+sysarg_t __sys_spawn(sysarg_t args_ptr) {
+  return __syscall_ret(__syscall(SYS_SPAWN, args_ptr, 0, 0, 0, 0, 0));
 }
 
 sysarg_t __sys_create(sysarg_t path_ptr, sysarg_t path_len, sysarg_t args_ptr,
@@ -52,8 +49,12 @@ sysarg_t __sys_readsym(sysarg_t path_ptr, sysarg_t path_len, sysarg_t buf_ptr) {
       __syscall(SYS_READSYM, path_ptr, path_len, buf_ptr, 0, 0, 0));
 }
 
-sysarg_t __sys_pipe(sysarg_t fds_ptr) {
-  return __syscall_ret(__syscall(SYS_PIPE, fds_ptr, 0, 0, 0, 0, 0));
+sysarg_t __sys_pipe(sysarg_t fds_ptr, sysarg_t flags) {
+  return __syscall_ret(__syscall(SYS_PIPE, fds_ptr, flags, 0, 0, 0, 0));
+}
+
+sysarg_t __sys_fdflags(sysarg_t fd, sysarg_t flags) {
+  return __syscall_ret(__syscall(SYS_FDFLAGS, fd, flags, 0, 0, 0, 0));
 }
 
 sysarg_t __sys_stat(sysarg_t path_ptr, sysarg_t path_len, sysarg_t stat_ptr) {
@@ -100,9 +101,9 @@ sysarg_t __sys_rfork(sysarg_t flags, sysarg_t stack) {
 }
 
 sysarg_t __sys_exec(sysarg_t path_ptr, sysarg_t path_len, sysarg_t args_ptr,
-                    sysarg_t args_len) {
-  return __syscall_ret(
-      __syscall(SYS_EXEC, path_ptr, path_len, args_ptr, args_len, 0, 0));
+                    sysarg_t args_len, sysarg_t env_ptr, sysarg_t env_len) {
+  return __syscall_ret(__syscall(SYS_EXEC, path_ptr, path_len, args_ptr,
+                                 args_len, env_ptr, env_len));
 }
 
 sysarg_t __sys_setstat(sysarg_t path_ptr, sysarg_t path_len,
@@ -126,4 +127,12 @@ sysarg_t __sys_noted(sysarg_t saved) {
 
 sysarg_t __sys_tls(sysarg_t addr) {
   return __syscall_ret(__syscall(SYS_TLS, addr, 0, 0, 0, 0, 0));
+}
+
+sysarg_t __sys_clock(sysarg_t id) {
+  return __syscall_ret(__syscall(SYS_CLOCK, id, 0, 0, 0, 0, 0));
+}
+
+sysarg_t __sys_poll(sysarg_t fds_ptr, sysarg_t nfds, sysarg_t timeout_ms) {
+  return __syscall_ret(__syscall(SYS_POLL, fds_ptr, nfds, timeout_ms, 0, 0, 0));
 }

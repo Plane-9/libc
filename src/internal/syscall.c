@@ -43,16 +43,10 @@ int64_t __seek(uint32_t fd, int64_t offset, int whence) {
 
 void *__brk(void *addr) { return (void *)__sys_brk(PTR(addr)); }
 
-int64_t __spawn(const char *path, const char *args, size_t args_len,
-                const __fdmap_t *fdmap, size_t fdmap_count) {
-  if (fdmap_count > SIZE_MAX / sizeof(__fdmap_t))
-    return FAIL(E2BIG);
-  return RET(__sys_spawn(STR(path), PTR(args), ARG(args_len), PTR(fdmap),
-                         ARG(fdmap_count * sizeof(__fdmap_t))));
-}
-
-int64_t __exec(const char *path, const char *args, size_t args_len) {
-  return RET(__sys_exec(STR(path), PTR(args), ARG(args_len)));
+int64_t __exec(const char *path, const char *args, size_t args_len,
+               const char *env, size_t env_len) {
+  return RET(
+      __sys_exec(STR(path), PTR(args), ARG(args_len), PTR(env), ARG(env_len)));
 }
 
 size_t __argv_pack(const char *const *argv, char *buf, size_t cap) {
@@ -122,7 +116,13 @@ int64_t __readsym(const char *path, char buf[__PATH_MAX]) {
   return RET(__sys_readsym(STR(path), PTR(buf)));
 }
 
-int64_t __pipe(uint32_t fds[2]) { return RET(__sys_pipe(PTR(fds))); }
+int64_t __pipe(uint32_t fds[2], uint32_t flags) {
+  return RET(__sys_pipe(PTR(fds), ARG(flags)));
+}
+
+int64_t __fdflags(uint32_t fd, uint64_t flags) {
+  return RET(__sys_fdflags(ARG(fd), ARG(flags)));
+}
 
 int64_t __stat(const char *path, __stat_t *st) {
   st->struct_size = sizeof *st;
@@ -174,3 +174,9 @@ int64_t __notify(void (*handler)(void)) {
 int64_t __noted(const void *saved) { return RET(__sys_noted(PTR(saved))); }
 
 int64_t __tls(void *addr) { return RET(__sys_tls(PTR(addr))); }
+
+int64_t __clock(uint32_t id) { return RET(__sys_clock(ARG(id))); }
+
+int64_t __poll(void *fds, size_t nfds, uint64_t timeout_ms) {
+  return RET(__sys_poll(PTR(fds), ARG(nfds), ARG(timeout_ms)));
+}

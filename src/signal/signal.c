@@ -1,3 +1,4 @@
+#include "internal/pthread.h"
 #include "internal/syscall.h"
 #include "unistd/internal.h"
 #include <errno.h>
@@ -20,8 +21,12 @@ static const char *const notes[NSIG] = {
 };
 
 static struct sigaction actions[NSIG];
-static sigset_t blocked, pending;
+static _Thread_local sigset_t blocked;
+static sigset_t pending;
 static int installed;
+
+sigset_t __get_sigmask(void) { return blocked; }
+void __set_sigmask(sigset_t mask) { blocked = mask; }
 
 static int valid(int sig) { return sig > 0 && sig < NSIG; }
 
@@ -141,10 +146,12 @@ static int write_proc(pid_t pid, const char *file, const char *text) {
   if (fd < 0) {
     if (errno == ENOENT)
       errno = ESRCH;
+    else if (errno == EACCES)
+      errno = EPERM;
     return -1;
   }
   int64_t r = __write((uint32_t)fd, text, strlen(text), __CURRENT_OFFSET);
-  int saved = errno == ENOENT ? ESRCH : errno;
+  int saved = errno == ENOENT ? ESRCH : errno == EACCES ? EPERM : errno;
   __close((uint32_t)fd);
   errno = saved;
   return r < 0 ? -1 : 0;

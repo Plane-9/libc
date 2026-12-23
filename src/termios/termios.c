@@ -26,7 +26,7 @@ static int have_kept;
 
 static int write_switch(const char *name, int on) {
   char cmd[16];
-  strcat(strcat(strcpy(cmd, name), " "), on ? "on" : "off");
+  strcat(strcat(strcpy(cmd, name), "="), on ? "on" : "off");
 
   int64_t fd = __open(CONSCTL, __OPEN_FLAG_WRITE);
   if (fd < 0)
@@ -63,7 +63,7 @@ int tcgetattr(int fd, struct termios *t) {
 
   for (size_t i = 0; i < SWITCHES; i++) {
     char line[16];
-    strcat(strcpy(line, switches[i].name), " on\n");
+    strcat(strcpy(line, switches[i].name), "=on\n");
     int on = strstr(state, line) != NULL;
     if (switches[i].flag == ICANON && !switches[i].input)
       on = !on;

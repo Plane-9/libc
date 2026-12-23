@@ -1,6 +1,9 @@
+#include "internal/lock.h"
 #include "internal/path.h"
+#include "internal/pthread.h"
 #include "unistd/internal.h"
 #include <errno.h>
+#include <pthread.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
@@ -218,7 +221,17 @@ pid_t fork(void) {
     if (atfork[i].prepare)
       atfork[i].prepare();
 
+  __env_fork_lock();
+  __atexit_fork_lock();
+  __stdio_fork_lock();
+  __malloc_fork_lock();
   pid_t pid = (pid_t)__rfork(__RFORK_FLAGS_RFPROC | __RFORK_FLAGS_RFFD, NULL);
+  if (pid == 0)
+    __pthread_fork_child();
+  __malloc_fork_unlock();
+  __stdio_fork_unlock(pid == 0);
+  __atexit_fork_unlock();
+  __env_fork_unlock();
 
   for (int i = 0; i < atfork_count; i++) {
     void (*hook)(void) = pid == 0 ? atfork[i].child : atfork[i].parent;

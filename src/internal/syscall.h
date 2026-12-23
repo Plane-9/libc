@@ -9,6 +9,7 @@
 #define __OPEN_FLAG_TRUNC 8
 #define __OPEN_FLAG_APPEND 16
 #define __OPEN_FLAG_EXCL 32
+#define __OPEN_FLAG_CLOEXEC 64
 
 #define __FUTEX_OPS_WAIT 0
 #define __FUTEX_OPS_WAKE 1
@@ -25,6 +26,8 @@
 #define __AUX_TLS_ALIGN 4
 
 #define __EXIT_FLAGS_THREAD 1
+#define __EXIT_FLAGS_CLEAR 2
+#define __EXIT_FLAGS_UNMAP 4
 
 #define __RFORK_FLAGS_RFPROC 1
 #define __RFORK_FLAGS_RFFD 2
@@ -32,6 +35,10 @@
 #define __RFORK_FLAGS_RFNOWAIT 8
 #define __RFORK_FLAGS_RFMEM 16
 #define __RFORK_FLAGS_RFNOTEG 32
+#define __RFORK_FLAGS_RFTLS 64
+
+#define __CLOCK_REALTIME 0
+#define __CLOCK_MONOTONIC 1
 
 #define __SETSTAT_MODE 1
 #define __SETSTAT_UID 2
@@ -104,10 +111,8 @@ int64_t __close(uint32_t fd);
 int64_t __seek(uint32_t fd, int64_t offset, int whence);
 void *__brk(void *addr);
 
-// Deprecated: use __spawn and __exec instead.
-int64_t __spawn(const char *path, const char *args, size_t args_len,
-                const __fdmap_t *fdmap, size_t fdmap_count);
-int64_t __exec(const char *path, const char *args, size_t args_len);
+int64_t __exec(const char *path, const char *args, size_t args_len,
+               const char *env, size_t env_len);
 
 size_t __argv_pack(const char *const *argv, char *buf, size_t cap);
 
@@ -120,7 +125,9 @@ int64_t __create_attachment(const char *path, const char *provider,
 
 int64_t __remove(const char *path);
 int64_t __readsym(const char *path, char buf[__PATH_MAX]);
-int64_t __pipe(uint32_t fds[2]);
+int64_t __pipe(uint32_t fds[2], uint32_t flags);
+/* Sets the fd flags unless `flags` is UINT64_MAX; returns the old ones. */
+int64_t __fdflags(uint32_t fd, uint64_t flags);
 int64_t __stat(const char *path, __stat_t *st);
 int64_t __fstat(uint32_t fd, __stat_t *st);
 int64_t __rename(const char *old_path, const char *new_path);
@@ -141,3 +148,6 @@ int64_t __futex(const volatile uint32_t *addr, uint32_t op, uint32_t value,
 int64_t __notify(void (*handler)(void));
 int64_t __noted(const void *saved);
 int64_t __tls(void *addr);
+int64_t __poll(void *fds, size_t nfds, uint64_t timeout_ms);
+/* Nanoseconds of a __CLOCK_* clock. */
+int64_t __clock(uint32_t id);

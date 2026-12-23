@@ -33,6 +33,8 @@
 #define _SC_VERSION 29
 #define _SC_PAGESIZE 30
 #define _SC_PAGE_SIZE _SC_PAGESIZE
+#define _SC_GETPW_R_SIZE_MAX 70
+#define _SC_HOST_NAME_MAX 180
 
 #define _PC_LINK_MAX 0
 #define _PC_NAME_MAX 3
@@ -100,6 +102,8 @@ int nice(int inc);
 long int pathconf(const char *path, int name);
 int pause(void);
 int pipe(int fd[2]);
+/* The only flag is O_CLOEXEC. */
+int pipe2(int fd[2], int flags);
 ssize_t pread(int fd, void *buf, size_t len, off_t offset);
 int pthread_atfork(void (*prepare)(void), void (*parent)(void),
                    void (*child)(void));
