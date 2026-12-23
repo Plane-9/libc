@@ -4,9 +4,12 @@
 
 typedef long long time_t;
 typedef long clock_t;
+typedef int clockid_t;
 
 #define CLOCKS_PER_SEC 1000000L
 #define TIME_UTC 1
+#define CLOCK_REALTIME 0
+#define CLOCK_MONOTONIC 1
 
 struct tm {
   int tm_sec;   /* seconds after the minute [0-60] */
@@ -25,6 +28,9 @@ struct timespec {
   long tv_nsec;  /* nanoseconds */
 };
 
+int clock_gettime(clockid_t id, struct timespec *ts);
+int clock_getres(clockid_t id, struct timespec *ts);
+int nanosleep(const struct timespec *request, struct timespec *remaining);
 clock_t clock(void);
 double difftime(time_t time1, time_t time0);
 time_t mktime(struct tm *timeptr);

@@ -6,68 +6,65 @@
 #include <sys/time.h>
 #include <time.h>
 
-#define NS_PER_SEC 1000000000ULL
+#define NS_PER_SEC 1000000000L
 
-/* ---------- /dev/time ---------- */
+/* ---------- clocks ---------- */
 
-typedef struct {
-  uint64_t unix_ns;   /* wall clock, UTC */
-  uint64_t uptime_ns; /* time since boot */
-  int has_unix;
-  int has_uptime;
-} devtime_t;
-
-static int read_dev_time(devtime_t *out) {
-  int64_t fd = __open("/dev/time", __OPEN_FLAG_READ);
-  if (fd < 0)
+int clock_gettime(clockid_t id, struct timespec *ts) {
+  if (id != CLOCK_REALTIME && id != CLOCK_MONOTONIC) {
+    errno = EINVAL;
     return -1;
-
-  char buf[256];
-  size_t len = 0;
-  while (len < sizeof buf - 1) {
-    int64_t n =
-        __read((uint32_t)fd, buf + len, sizeof buf - 1 - len, __CURRENT_OFFSET);
-    if (n < 0 && errno == EINTR)
-      continue;
-    if (n <= 0)
-      break;
-    len += (size_t)n;
   }
-  __close((uint32_t)fd);
-  buf[len] = '\0';
-
-  out->has_unix = out->has_uptime = 0;
-  const char *p = buf;
-  while (*p) {
-    const char *key = p;
-    while (*p && *p != ' ' && *p != '\n')
-      p++;
-    size_t klen = (size_t)(p - key);
-    while (*p == ' ')
-      p++;
-
-    uint64_t v = 0;
-    int digits = 0;
-    while (*p >= '0' && *p <= '9') {
-      v = v * 10 + (uint64_t)(*p++ - '0');
-      digits = 1;
-    }
-    while (*p && *p != '\n')
-      p++;
-    if (*p == '\n')
-      p++;
-
-    if (!digits)
-      continue;
-    if (klen == 4 && memcmp(key, "unix", 4) == 0) {
-      out->unix_ns = v;
-      out->has_unix = 1;
-    } else if (klen == 6 && memcmp(key, "uptime", 6) == 0) {
-      out->uptime_ns = v;
-      out->has_uptime = 1;
-    }
-  }
+  int64_t ns = __clock((uint32_t)id);
+  if (ns < 0)
+    return -1;
+  ts->tv_sec = (time_t)(ns / NS_PER_SEC);
+  ts->tv_nsec = (long)(ns % NS_PER_SEC);
   return 0;
+}
+
+/* The kernel counts timer ticks of one millisecond. */
+int clock_getres(clockid_t id, struct timespec *ts) {
+  if (id != CLOCK_REALTIME && id != CLOCK_MONOTONIC) {
+    errno = EINVAL;
+    return -1;
+  }
+  if (ts)
+    *ts = (struct timespec){0, 1000000};
+  return 0;
+}
+
+int nanosleep(const struct timespec *request, struct timespec *remaining) {
+  if (request->tv_sec < 0 || request->tv_nsec < 0 ||
+      request->tv_nsec >= NS_PER_SEC) {
+    errno = EINVAL;
+    return -1;
+  }
+  uint64_t ms = (uint64_t)request->tv_sec >= UINT64_MAX / 2000
+                    ? UINT64_MAX / 2
+                    : (uint64_t)request->tv_sec * 1000 +
+                          ((uint64_t)request->tv_nsec + 999999) / 1000000;
+  struct timespec start, now;
+  if (clock_gettime(CLOCK_MONOTONIC, &start) < 0)
+    return -1;
+  if (__sleep(ms) >= 0)
+    return 0;
+  if (errno == EINTR && remaining && !clock_gettime(CLOCK_MONOTONIC, &now)) {
+    time_t sec = start.tv_sec + request->tv_sec - now.tv_sec;
+    long nsec = start.tv_nsec + request->tv_nsec - now.tv_nsec;
+    while (nsec < 0) {
+      sec--;
+      nsec += NS_PER_SEC;
+    }
+    while (nsec >= NS_PER_SEC) {
+      sec++;
+      nsec -= NS_PER_SEC;
+    }
+    *remaining =
+        sec < 0 ? (struct timespec){0, 0} : (struct timespec){sec, nsec};
+    errno = EINTR;
+  }
+  return -1;
 }
 
 /* ---------- calendar math (proleptic Gregorian) ---------- */
@@ -109,28 +106,16 @@ static void civil_from_days(long long z, long long *y, int *m, int *d) {
 /* ---------- time, clock, timespec ---------- */
 
 time_t time(time_t *timer) {
-  devtime_t d;
-  if (read_dev_time(&d) < 0 || !d.has_unix) {
-    if (!d.has_unix && errno == 0)
-      errno = EIO;
-    if (timer)
-      *timer = (time_t)-1;
-    return (time_t)-1;
-  }
-  time_t t = (time_t)(d.unix_ns / NS_PER_SEC);
+  struct timespec ts;
+  time_t t = clock_gettime(CLOCK_REALTIME, &ts) ? (time_t)-1 : ts.tv_sec;
   if (timer)
     *timer = t;
   return t;
 }
 
 int timespec_get(struct timespec *ts, int base) {
-  if (base != TIME_UTC)
+  if (base != TIME_UTC || clock_gettime(CLOCK_REALTIME, ts))
     return 0;
-  devtime_t d;
-  if (read_dev_time(&d) < 0 || !d.has_unix)
-    return 0;
-  ts->tv_sec = (time_t)(d.unix_ns / NS_PER_SEC);
-  ts->tv_nsec = (long)(d.unix_ns % NS_PER_SEC);
   return base;
 }
 
@@ -159,17 +144,15 @@ int timespec_getres(struct timespec *ts, int base) {
  * measured with uptime. It works for `clock() - start`, but time spent
  * sleeping or blocked counts too. */
 clock_t clock(void) {
-  static int started;
-  static uint64_t base_us;
-  devtime_t d;
-  if (read_dev_time(&d) < 0 || !d.has_uptime)
+  static uint64_t base_us; /* 0 until the first call */
+  struct timespec ts;
+  if (clock_gettime(CLOCK_MONOTONIC, &ts))
     return (clock_t)-1;
-  uint64_t now_us = d.uptime_ns / 1000;
-  if (!started) {
-    started = 1;
-    base_us = now_us;
-  }
-  return (clock_t)(now_us - base_us);
+  uint64_t now_us = (uint64_t)ts.tv_sec * 1000000 + (uint64_t)ts.tv_nsec / 1000;
+  uint64_t none = 0;
+  __atomic_compare_exchange_n(&base_us, &none, now_us, 0, __ATOMIC_SEQ_CST,
+                              __ATOMIC_SEQ_CST);
+  return (clock_t)(now_us - __atomic_load_n(&base_us, __ATOMIC_SEQ_CST));
 }
 
 /* ---------- broken-down time ---------- */
@@ -508,3 +491,28 @@ size_t strftime(char *restrict s, size_t maxsize, const char *restrict format,
 }
 
 double difftime(time_t time1, time_t time0) { return (double)(time1 - time0); }
+
+/* No asynchronous timers: disarming succeeds, arming is unsupported. */
+int setitimer(int which, const struct itimerval *restrict new_value,
+              struct itimerval *restrict old_value) {
+  if (which != ITIMER_REAL && which != ITIMER_VIRTUAL && which != ITIMER_PROF) {
+    errno = EINVAL;
+    return -1;
+  }
+  if (old_value)
+    *old_value = (struct itimerval){{0, 0}, {0, 0}};
+  if (new_value && (new_value->it_value.tv_sec || new_value->it_value.tv_usec)) {
+    errno = ENOSYS;
+    return -1;
+  }
+  return 0;
+}
+
+int getitimer(int which, struct itimerval *value) {
+  if (which != ITIMER_REAL && which != ITIMER_VIRTUAL && which != ITIMER_PROF) {
+    errno = EINVAL;
+    return -1;
+  }
+  *value = (struct itimerval){{0, 0}, {0, 0}};
+  return 0;
+}
