@@ -1,3 +1,4 @@
+#include "internal/lock.h"
 #include "internal/syscall.h"
 #include <errno.h>
 #include <limits.h>
@@ -31,25 +32,44 @@ struct FILE {
   uint8_t unbuf[1];
 
   FILE *prev, *next;
+  __rlock_t lock;
 };
 
 static FILE *open_files;
+static __lock_t list_lock;
+
+void flockfile(FILE *f) { __rlock(&f->lock); }
+int ftrylockfile(FILE *f) { return __rtrylock(&f->lock) ? 0 : -1; }
+void funlockfile(FILE *f) { __runlock(&f->lock); }
+
+void __stdio_fork_lock(void) { __lock(&list_lock); }
+
+void __stdio_fork_unlock(int child) {
+  if (child) /* the owners of stream locks may be gone */
+    for (FILE *f = open_files; f; f = f->next)
+      f->lock = (__rlock_t){0};
+  __unlock(&list_lock);
+}
 
 static void list_add(FILE *f) {
+  __lock(&list_lock);
   f->prev = NULL;
   f->next = open_files;
   if (open_files)
     open_files->prev = f;
   open_files = f;
+  __unlock(&list_lock);
 }
 
 static void list_remove(FILE *f) {
+  __lock(&list_lock);
   if (f->prev)
     f->prev->next = f->next;
   else
     open_files = f->next;
   if (f->next)
     f->next->prev = f->prev;
+  __unlock(&list_lock);
 }
 
 static FILE __stdin = {.fd = 0,
@@ -145,8 +165,11 @@ static void drop_read(FILE *f) {
 
 static int fill_read(FILE *f) {
   ensure_buf(f);
-  if (f == stdin && __stdout.wpos)
-    flush_write(&__stdout); /* prompt before input */
+  if (f == stdin && !ftrylockfile(&__stdout)) {
+    if (__stdout.wpos)
+      flush_write(&__stdout); /* prompt before input */
+    funlockfile(&__stdout);
+  }
   for (;;) {
     int64_t n = __read(f->fd, f->buf, f->buf_size, __CURRENT_OFFSET);
     if (n < 0 && errno == EINTR)
@@ -166,8 +189,8 @@ static int fill_read(FILE *f) {
   }
 }
 
-size_t fwrite(const void *restrict ptr, size_t size, size_t nmemb,
-              FILE *restrict f) {
+static size_t write_unlocked(const void *restrict ptr, size_t size,
+                             size_t nmemb, FILE *restrict f) {
   if (size == 0 || nmemb == 0)
     return 0;
   if (nmemb > SIZE_MAX / size) {
@@ -224,7 +247,7 @@ int fputc(int c, FILE *f) {
   return fwrite(&ch, 1, 1, f) == 1 ? ch : EOF;
 }
 
-int fgetc(FILE *f) {
+static int getc_locked(FILE *f) {
   if (!(f->flags & F_CANREAD)) {
     errno = EBADF;
     f->flags |= F_ERR;
@@ -237,7 +260,8 @@ int fgetc(FILE *f) {
   return f->buf[f->rpos++];
 }
 
-size_t fread(void *restrict ptr, size_t size, size_t nmemb, FILE *restrict f) {
+static size_t read_unlocked(void *restrict ptr, size_t size, size_t nmemb,
+                            FILE *restrict f) {
   if (size == 0 || nmemb == 0)
     return 0;
   if (nmemb > SIZE_MAX / size) {
@@ -268,7 +292,7 @@ size_t fread(void *restrict ptr, size_t size, size_t nmemb, FILE *restrict f) {
   return got / size;
 }
 
-int ungetc(int c, FILE *f) {
+static int unget_locked(int c, FILE *f) {
   if (c == EOF || !(f->flags & F_CANREAD))
     return EOF;
   if (f->wpos && flush_write(f) == EOF)
@@ -284,18 +308,34 @@ int ungetc(int c, FILE *f) {
   return (unsigned char)c;
 }
 
-int fflush(FILE *f) {
-  if (!f) { /* flush the output of every open stream */
-    int r = 0;
-    for (FILE *s = open_files; s; s = s->next)
-      if (s->wpos && flush_write(s) == EOF)
-        r = EOF;
-    return r;
-  }
+static int flush_locked(FILE *f) {
   if (f->wpos)
     return flush_write(f);
   drop_read(f); /* input stream: seek back over what was buffered */
   return 0;
+}
+
+int fflush(FILE *f) {
+  int r = 0;
+  if (f) {
+    flockfile(f);
+    r = flush_locked(f);
+    funlockfile(f);
+    return r;
+  }
+  /* The output of every open stream. One without any is not locked, as its
+   * lock may be held by a blocked read. */
+  __lock(&list_lock);
+  for (FILE *o = open_files; o; o = o->next) {
+    if (!__atomic_load_n(&o->wpos, __ATOMIC_RELAXED))
+      continue;
+    flockfile(o);
+    if (o->wpos && flush_write(o) == EOF)
+      r = EOF;
+    funlockfile(o);
+  }
+  __unlock(&list_lock);
+  return r;
 }
 
 /* ---------- positioning ---------- */
@@ -307,7 +347,7 @@ static long long logical_pos(FILE *f) {
   return f->off >= unread ? (long long)(f->off - unread) : 0;
 }
 
-int fseek(FILE *f, long offset, int whence) {
+static int seek_locked(FILE *f, long offset, int whence) {
   if (f->wpos && flush_write(f) == EOF)
     return -1;
   if (f->flags & F_NOSEEK) {
@@ -346,7 +386,7 @@ int fseek(FILE *f, long offset, int whence) {
   return 0;
 }
 
-long ftell(FILE *f) {
+static long tell_locked(FILE *f) {
   if (f->flags & F_NOSEEK) {
     errno = ESPIPE;
     return -1;
@@ -359,7 +399,7 @@ void rewind(FILE *f) {
   f->flags &= ~F_ERR;
 }
 
-int fgetpos(FILE *restrict f, fpos_t *restrict pos) {
+static int getpos_locked(FILE *restrict f, fpos_t *restrict pos) {
   if (f->flags & F_NOSEEK) {
     errno = ESPIPE;
     return -1;
@@ -382,7 +422,8 @@ void clearerr(FILE *f) { f->flags &= ~(F_EOF | F_ERR); }
 void __fseterr(FILE *f) { f->flags |= F_ERR; }
 int fileno(FILE *f) { return (int)f->fd; }
 
-int setvbuf(FILE *restrict f, char *restrict buf, int mode, size_t size) {
+static int setvbuf_locked(FILE *restrict f, char *restrict buf, int mode,
+                          size_t size) {
   if (mode != _IOFBF && mode != _IOLBF && mode != _IONBF)
     return -1;
   if (f->rpos != f->rend)
@@ -439,7 +480,9 @@ static int parse_mode(const char *mode, uint32_t *open_flags,
     *fflags |= F_CANREAD | F_CANWRITE;
   }
   if (*mode == 'w' && strchr(mode, 'x'))
-    *open_flags |= __OPEN_FLAG_EXCL; /* the kernel currently ignores this bit */
+    *open_flags |= __OPEN_FLAG_EXCL;
+  if (strchr(mode, 'e'))
+    *open_flags |= __OPEN_FLAG_CLOEXEC;
   return 0;
 }
 
@@ -510,13 +553,72 @@ FILE *fdopen(int fd, const char *mode) {
 int fclose(FILE *f) {
   if (!f)
     return EOF;
+  list_remove(f);
+  flockfile(f);
   int r = (f->wpos && flush_write(f) == EOF) ? EOF : 0;
   if (__close(f->fd) < 0)
     r = EOF;
-  list_remove(f);
   if (f->flags & F_OWNBUF)
     free(f->buf);
+  funlockfile(f);
   if (!(f->flags & F_STATIC))
     free(f);
+  return r;
+}
+
+size_t fwrite(const void *restrict ptr, size_t size, size_t nmemb,
+              FILE *restrict f) {
+  flockfile(f);
+  size_t r = write_unlocked(ptr, size, nmemb, f);
+  funlockfile(f);
+  return r;
+}
+
+size_t fread(void *restrict ptr, size_t size, size_t nmemb, FILE *restrict f) {
+  flockfile(f);
+  size_t r = read_unlocked(ptr, size, nmemb, f);
+  funlockfile(f);
+  return r;
+}
+
+int fgetc(FILE *f) {
+  flockfile(f);
+  int r = getc_locked(f);
+  funlockfile(f);
+  return r;
+}
+
+int ungetc(int c, FILE *f) {
+  flockfile(f);
+  int r = unget_locked(c, f);
+  funlockfile(f);
+  return r;
+}
+
+int fseek(FILE *f, long offset, int whence) {
+  flockfile(f);
+  int r = seek_locked(f, offset, whence);
+  funlockfile(f);
+  return r;
+}
+
+long ftell(FILE *f) {
+  flockfile(f);
+  long r = tell_locked(f);
+  funlockfile(f);
+  return r;
+}
+
+int fgetpos(FILE *restrict f, fpos_t *restrict pos) {
+  flockfile(f);
+  int r = getpos_locked(f, pos);
+  funlockfile(f);
+  return r;
+}
+
+int setvbuf(FILE *restrict f, char *restrict buf, int mode, size_t size) {
+  flockfile(f);
+  int r = setvbuf_locked(f, buf, mode, size);
+  funlockfile(f);
   return r;
 }

@@ -1,3 +1,4 @@
+#include "internal/lock.h"
 #include "internal/syscall.h"
 #include <errno.h>
 #include <stdint.h>
@@ -17,6 +18,10 @@ _Static_assert(sizeof(block_t) % ALIGN == 0,
                "header must keep payload aligned");
 
 static block_t *free_list = NULL;
+static __lock_t lock;
+
+void __malloc_fork_lock(void) { __lock(&lock); }
+void __malloc_fork_unlock(void) { __unlock(&lock); }
 
 static size_t align_up(size_t n, size_t a) { return (n + a - 1) & ~(a - 1); }
 
@@ -72,7 +77,8 @@ static int grow(size_t need) {
   return 0;
 }
 
-void *malloc(size_t size) {
+/* The lock is held. */
+static void *allocate(size_t size) {
   if (size == 0)
     size = 1;
   if (size > SIZE_MAX / 2) {
@@ -112,10 +118,67 @@ void *malloc(size_t size) {
   return NULL;
 }
 
+void *malloc(size_t size) {
+  __lock(&lock);
+  void *p = allocate(size);
+  __unlock(&lock);
+  return p;
+}
+
 void free(void *ptr) {
   if (!ptr)
     return;
+  __lock(&lock);
   insert_free((block_t *)ptr - 1);
+  __unlock(&lock);
+}
+
+/* Over-allocates, then frees what precedes the first aligned address. */
+static void *allocate_aligned(size_t align, size_t size) {
+  if (align <= ALIGN)
+    return malloc(size);
+  if (align > SIZE_MAX / 4 || size > SIZE_MAX / 4) {
+    errno = ENOMEM;
+    return NULL;
+  }
+  size = align_up(size ? size : 1, ALIGN);
+
+  __lock(&lock);
+  char *p = allocate(size + align + HDR + ALIGN);
+  if (p && (uintptr_t)p % align) {
+    char *aligned = (char *)align_up((size_t)p + HDR + ALIGN, align);
+    block_t *head = (block_t *)p - 1;
+    block_t *b = (block_t *)aligned - 1;
+    b->size = head->size - (size_t)(aligned - p);
+    b->next = NULL;
+    head->size = (size_t)((char *)b - p);
+    insert_free(head);
+    p = aligned;
+  }
+  __unlock(&lock);
+  return p;
+}
+
+static int power_of_two(size_t n) { return n && !(n & (n - 1)); }
+
+void *aligned_alloc(size_t align, size_t size) {
+  if (!power_of_two(align)) {
+    errno = EINVAL;
+    return NULL;
+  }
+  return allocate_aligned(align, size);
+}
+
+int posix_memalign(void **out, size_t align, size_t size) {
+  if (!power_of_two(align) || align % sizeof(void *))
+    return EINVAL;
+  int saved = errno;
+  void *p = allocate_aligned(align, size);
+  errno = saved;
+  if (!p)
+    return ENOMEM;
+  *out = p;
+  return 0;
 }
 
 void *calloc(size_t num, size_t size) {

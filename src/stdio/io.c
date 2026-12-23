@@ -10,9 +10,10 @@ int fputs(const char *restrict s, FILE *restrict f) {
 }
 
 int puts(const char *s) {
-  if (fputs(s, stdout) == EOF || fputc('\n', stdout) == EOF)
-    return EOF;
-  return 0;
+  flockfile(stdout);
+  int r = fputs(s, stdout) == EOF || fputc('\n', stdout) == EOF ? EOF : 0;
+  funlockfile(stdout);
+  return r;
 }
 
 int putc(int c, FILE *f) { return fputc(c, f); }
@@ -20,7 +21,7 @@ int putchar(int c) { return fputc(c, stdout); }
 int getc(FILE *f) { return fgetc(f); }
 int getchar(void) { return fgetc(stdin); }
 
-char *fgets(char *restrict s, int n, FILE *restrict f) {
+static char *gets_locked(char *restrict s, int n, FILE *restrict f) {
   if (n < 1)
     return NULL;
   int i = 0;
@@ -37,6 +38,13 @@ char *fgets(char *restrict s, int n, FILE *restrict f) {
   }
   s[i] = '\0';
   return s;
+}
+
+char *fgets(char *restrict s, int n, FILE *restrict f) {
+  flockfile(f);
+  char *r = gets_locked(s, n, f);
+  funlockfile(f);
+  return r;
 }
 
 int vprintf(const char *restrict fmt, va_list ap) {
@@ -69,10 +77,12 @@ int sscanf(const char *restrict s, const char *restrict fmt, ...) {
 
 void perror(const char *s) {
   int e = errno;
+  flockfile(stderr);
   if (s && *s) {
     fputs(s, stderr);
     fputs(": ", stderr);
   }
   fputs(strerror(e), stderr);
   fputc('\n', stderr);
+  funlockfile(stderr);
 }

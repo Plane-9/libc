@@ -82,5 +82,8 @@ int vscanf(const char *restrict fmt, va_list ap);
 int vsscanf(const char *restrict s, const char *restrict fmt, va_list ap);
 
 void perror(const char *s);
+void flockfile(FILE *f);
+int ftrylockfile(FILE *f);
+void funlockfile(FILE *f);
 int remove(const char *path);
 int rename(const char *old_path, const char *new_path);

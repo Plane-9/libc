@@ -380,7 +380,10 @@ match_fail:
 
 int vfscanf(FILE *restrict f, const char *restrict fmt, va_list ap) {
   in_t in = {.f = f};
-  return do_scan(&in, fmt, ap);
+  flockfile(f);
+  int r = do_scan(&in, fmt, ap);
+  funlockfile(f);
+  return r;
 }
 
 int vsscanf(const char *restrict str, const char *restrict fmt, va_list ap) {

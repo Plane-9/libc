@@ -354,7 +354,10 @@ static int format(out_t *o, const char *fmt, va_list ap) {
 
 int vfprintf(FILE *restrict stream, const char *restrict fmt, va_list ap) {
   out_t o = {.f = stream};
-  return format(&o, fmt, ap);
+  flockfile(stream);
+  int r = format(&o, fmt, ap);
+  funlockfile(stream);
+  return r;
 }
 
 int vsnprintf(char *restrict buf, size_t size, const char *restrict fmt,
