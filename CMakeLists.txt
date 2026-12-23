@@ -45,6 +45,7 @@ add_library(c STATIC
     src/stdlib/rand.c
     src/stdlib/env.c
     src/stdlib/mkstemp.c
+    src/stdlib/realpath.c
     src/stdlib/strtod.c
 
     src/search/tsearch.c
@@ -79,6 +80,7 @@ add_library(c STATIC
     src/wchar/wctype.c
 
     src/pwd/pwd.c
+    src/grp/grp.c
     src/libgen/libgen.c
     src/wait/wait.c
     src/utime/utime.c
@@ -86,6 +88,15 @@ add_library(c STATIC
     src/errno/errno.c
 
     src/time/time.c
+    src/poll/poll.c
+    src/poll/select.c
+
+    src/pthread/thread_start.S
+    src/pthread/thread.c
+    src/pthread/mutex.c
+    src/pthread/cond.c
+    src/pthread/rwlock.c
+    src/pthread/sync.c
 
     src/rt/init.c
     src/rt/tls.c
