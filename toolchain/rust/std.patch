@@ -1,0 +1,996 @@
+diff --git a/backtrace/src/backtrace/mod.rs b/backtrace/src/backtrace/mod.rs
+index 2a36214..66617be 100644
+--- a/backtrace/src/backtrace/mod.rs
++++ b/backtrace/src/backtrace/mod.rs
+@@ -175,6 +175,7 @@ cfg_if::cfg_if! {
+             all(
+                 unix,
+                 not(target_os = "emscripten"),
++                not(target_os = "plane9"),
+                 not(all(target_os = "ios", target_arch = "arm")),
+             ),
+             all(
+diff --git a/std/build.rs b/std/build.rs
+index 98856b5..6a895a0 100644
+--- a/std/build.rs
++++ b/std/build.rs
+@@ -58,6 +58,7 @@ fn main() {
+         || target_os == "nuttx"
+         || target_os == "cygwin"
+         || target_os == "vexos"
++        || target_os == "plane9"
+ 
+         // See src/bootstrap/src/core/build_steps/synthetic_targets.rs
+         || env::var("RUSTC_BOOTSTRAP_SYNTHETIC_TARGET").is_ok()
+diff --git a/std/src/os/fd/mod.rs b/std/src/os/fd/mod.rs
+index 735f1cf..808c1bd 100644
+--- a/std/src/os/fd/mod.rs
++++ b/std/src/os/fd/mod.rs
+@@ -13,7 +13,7 @@ mod raw;
+ mod owned;
+ 
+ // Implementations for `AsRawFd` etc. for network types.
+-#[cfg(not(target_os = "trusty"))]
++#[cfg(not(any(target_os = "trusty", target_os = "plane9")))]
+ mod net;
+ 
+ // Implementation of stdio file descriptor constants.
+diff --git a/std/src/os/fd/owned.rs b/std/src/os/fd/owned.rs
+index 50f3fda..7ee65ea 100644
+--- a/std/src/os/fd/owned.rs
++++ b/std/src/os/fd/owned.rs
+@@ -360,7 +360,7 @@ impl From<OwnedFd> for fs::File {
+ }
+ 
+ #[stable(feature = "io_safety", since = "1.63.0")]
+-#[cfg(not(target_os = "trusty"))]
++#[cfg(not(any(target_os = "trusty", target_os = "plane9")))]
+ impl AsFd for crate::net::TcpStream {
+     #[inline]
+     #[rustdoc_skip_body]
+@@ -370,7 +370,7 @@ impl AsFd for crate::net::TcpStream {
+ }
+ 
+ #[stable(feature = "io_safety", since = "1.63.0")]
+-#[cfg(not(target_os = "trusty"))]
++#[cfg(not(any(target_os = "trusty", target_os = "plane9")))]
+ impl From<crate::net::TcpStream> for OwnedFd {
+     /// Takes ownership of a [`TcpStream`](crate::net::TcpStream)'s socket file descriptor.
+     #[inline]
+@@ -381,7 +381,7 @@ impl From<crate::net::TcpStream> for OwnedFd {
+ }
+ 
+ #[stable(feature = "io_safety", since = "1.63.0")]
+-#[cfg(not(target_os = "trusty"))]
++#[cfg(not(any(target_os = "trusty", target_os = "plane9")))]
+ impl From<OwnedFd> for crate::net::TcpStream {
+     #[inline]
+     #[rustdoc_skip_body]
+@@ -393,7 +393,7 @@ impl From<OwnedFd> for crate::net::TcpStream {
+ }
+ 
+ #[stable(feature = "io_safety", since = "1.63.0")]
+-#[cfg(not(target_os = "trusty"))]
++#[cfg(not(any(target_os = "trusty", target_os = "plane9")))]
+ impl AsFd for crate::net::TcpListener {
+     #[inline]
+     #[rustdoc_skip_body]
+@@ -403,7 +403,7 @@ impl AsFd for crate::net::TcpListener {
+ }
+ 
+ #[stable(feature = "io_safety", since = "1.63.0")]
+-#[cfg(not(target_os = "trusty"))]
++#[cfg(not(any(target_os = "trusty", target_os = "plane9")))]
+ impl From<crate::net::TcpListener> for OwnedFd {
+     /// Takes ownership of a [`TcpListener`](crate::net::TcpListener)'s socket file descriptor.
+     #[inline]
+@@ -414,7 +414,7 @@ impl From<crate::net::TcpListener> for OwnedFd {
+ }
+ 
+ #[stable(feature = "io_safety", since = "1.63.0")]
+-#[cfg(not(target_os = "trusty"))]
++#[cfg(not(any(target_os = "trusty", target_os = "plane9")))]
+ impl From<OwnedFd> for crate::net::TcpListener {
+     #[inline]
+     #[rustdoc_skip_body]
+@@ -426,7 +426,7 @@ impl From<OwnedFd> for crate::net::TcpListener {
+ }
+ 
+ #[stable(feature = "io_safety", since = "1.63.0")]
+-#[cfg(not(target_os = "trusty"))]
++#[cfg(not(any(target_os = "trusty", target_os = "plane9")))]
+ impl AsFd for crate::net::UdpSocket {
+     #[inline]
+     #[rustdoc_skip_body]
+@@ -436,7 +436,7 @@ impl AsFd for crate::net::UdpSocket {
+ }
+ 
+ #[stable(feature = "io_safety", since = "1.63.0")]
+-#[cfg(not(target_os = "trusty"))]
++#[cfg(not(any(target_os = "trusty", target_os = "plane9")))]
+ impl From<crate::net::UdpSocket> for OwnedFd {
+     /// Takes ownership of a [`UdpSocket`](crate::net::UdpSocket)'s file descriptor.
+     #[inline]
+@@ -447,7 +447,7 @@ impl From<crate::net::UdpSocket> for OwnedFd {
+ }
+ 
+ #[stable(feature = "io_safety", since = "1.63.0")]
+-#[cfg(not(target_os = "trusty"))]
++#[cfg(not(any(target_os = "trusty", target_os = "plane9")))]
+ impl From<OwnedFd> for crate::net::UdpSocket {
+     #[inline]
+     #[rustdoc_skip_body]
+@@ -499,7 +499,10 @@ pub(crate) macro unsafe_impl_fd_asrefs {
+     )*}
+ }
+ 
+-#[cfg(not(target_os = "trusty"))]
++#[cfg(target_os = "plane9")]
++unsafe_impl_fd_asrefs!(crate::fs::File);
++
++#[cfg(not(any(target_os = "trusty", target_os = "plane9")))]
+ unsafe_impl_fd_asrefs!(
+     crate::fs::File,
+     crate::net::TcpStream,
+diff --git a/std/src/os/mod.rs b/std/src/os/mod.rs
+index f95c6ac..591f7b7 100644
+--- a/std/src/os/mod.rs
++++ b/std/src/os/mod.rs
+@@ -127,6 +127,8 @@ pub mod nto;
+ pub mod nuttx;
+ #[cfg(target_os = "openbsd")]
+ pub mod openbsd;
++#[cfg(target_os = "plane9")]
++pub mod plane9;
+ #[cfg(target_os = "redox")]
+ pub mod redox;
+ #[cfg(target_os = "rtems")]
+diff --git a/std/src/os/plane9/fs.rs b/std/src/os/plane9/fs.rs
+new file mode 100644
+index 0000000..08380d0
+--- /dev/null
++++ b/std/src/os/plane9/fs.rs
+@@ -0,0 +1,398 @@
++#![stable(feature = "metadata_ext", since = "1.1.0")]
++
++use crate::fs::Metadata;
++#[allow(deprecated)]
++use crate::os::plane9::raw;
++use crate::sys::AsInner;
++
++/// OS-specific extensions to [`fs::Metadata`].
++///
++/// [`fs::Metadata`]: crate::fs::Metadata
++#[stable(feature = "metadata_ext", since = "1.1.0")]
++pub trait MetadataExt {
++    /// Gain a reference to the underlying `stat` structure which contains
++    /// the raw information returned by the OS.
++    ///
++    /// The contents of the returned [`stat`] are **not** consistent across
++    /// Unix platforms. The `os::unix::fs::MetadataExt` trait contains the
++    /// cross-Unix abstractions contained within the raw stat.
++    ///
++    /// [`stat`]: crate::os::plane9::raw::stat
++    ///
++    /// # Examples
++    ///
++    #[cfg_attr(target_os = "plane9", doc = "```no_run")]
++    #[cfg_attr(not(target_os = "plane9"), doc = "```ignore (needs plane9)")]
++    /// use std::fs;
++    /// use std::io;
++    /// use std::os::plane9::fs::MetadataExt;
++    ///
++    /// fn main() -> io::Result<()> {
++    ///     let meta = fs::metadata("some_file")?;
++    ///     let stat = meta.as_raw_stat();
++    ///     Ok(())
++    /// }
++    /// ```
++    #[stable(feature = "metadata_ext", since = "1.1.0")]
++    #[deprecated(
++        since = "1.8.0",
++        note = "deprecated in favor of the accessor \
++                methods of this trait"
++    )]
++    #[allow(deprecated)]
++    fn as_raw_stat(&self) -> &raw::stat;
++
++    /// Returns the device ID on which this file resides.
++    ///
++    /// # Examples
++    ///
++    #[cfg_attr(target_os = "plane9", doc = "```no_run")]
++    #[cfg_attr(not(target_os = "plane9"), doc = "```ignore (needs plane9)")]
++    /// use std::fs;
++    /// use std::io;
++    /// use std::os::plane9::fs::MetadataExt;
++    ///
++    /// fn main() -> io::Result<()> {
++    ///     let meta = fs::metadata("some_file")?;
++    ///     println!("{}", meta.st_dev());
++    ///     Ok(())
++    /// }
++    /// ```
++    #[stable(feature = "metadata_ext2", since = "1.8.0")]
++    fn st_dev(&self) -> u64;
++    /// Returns the inode number.
++    ///
++    /// # Examples
++    ///
++    #[cfg_attr(target_os = "plane9", doc = "```no_run")]
++    #[cfg_attr(not(target_os = "plane9"), doc = "```ignore (needs plane9)")]
++    /// use std::fs;
++    /// use std::io;
++    /// use std::os::plane9::fs::MetadataExt;
++    ///
++    /// fn main() -> io::Result<()> {
++    ///     let meta = fs::metadata("some_file")?;
++    ///     println!("{}", meta.st_ino());
++    ///     Ok(())
++    /// }
++    /// ```
++    #[stable(feature = "metadata_ext2", since = "1.8.0")]
++    fn st_ino(&self) -> u64;
++    /// Returns the file type and mode.
++    ///
++    /// # Examples
++    ///
++    #[cfg_attr(target_os = "plane9", doc = "```no_run")]
++    #[cfg_attr(not(target_os = "plane9"), doc = "```ignore (needs plane9)")]
++    /// use std::fs;
++    /// use std::io;
++    /// use std::os::plane9::fs::MetadataExt;
++    ///
++    /// fn main() -> io::Result<()> {
++    ///     let meta = fs::metadata("some_file")?;
++    ///     println!("{}", meta.st_mode());
++    ///     Ok(())
++    /// }
++    /// ```
++    #[stable(feature = "metadata_ext2", since = "1.8.0")]
++    fn st_mode(&self) -> u32;
++    /// Returns the number of hard links to file.
++    ///
++    /// # Examples
++    ///
++    #[cfg_attr(target_os = "plane9", doc = "```no_run")]
++    #[cfg_attr(not(target_os = "plane9"), doc = "```ignore (needs plane9)")]
++    /// use std::fs;
++    /// use std::io;
++    /// use std::os::plane9::fs::MetadataExt;
++    ///
++    /// fn main() -> io::Result<()> {
++    ///     let meta = fs::metadata("some_file")?;
++    ///     println!("{}", meta.st_nlink());
++    ///     Ok(())
++    /// }
++    /// ```
++    #[stable(feature = "metadata_ext2", since = "1.8.0")]
++    fn st_nlink(&self) -> u64;
++    /// Returns the user ID of the file owner.
++    ///
++    /// # Examples
++    ///
++    #[cfg_attr(target_os = "plane9", doc = "```no_run")]
++    #[cfg_attr(not(target_os = "plane9"), doc = "```ignore (needs plane9)")]
++    /// use std::fs;
++    /// use std::io;
++    /// use std::os::plane9::fs::MetadataExt;
++    ///
++    /// fn main() -> io::Result<()> {
++    ///     let meta = fs::metadata("some_file")?;
++    ///     println!("{}", meta.st_uid());
++    ///     Ok(())
++    /// }
++    /// ```
++    #[stable(feature = "metadata_ext2", since = "1.8.0")]
++    fn st_uid(&self) -> u32;
++    /// Returns the group ID of the file owner.
++    ///
++    /// # Examples
++    ///
++    #[cfg_attr(target_os = "plane9", doc = "```no_run")]
++    #[cfg_attr(not(target_os = "plane9"), doc = "```ignore (needs plane9)")]
++    /// use std::fs;
++    /// use std::io;
++    /// use std::os::plane9::fs::MetadataExt;
++    ///
++    /// fn main() -> io::Result<()> {
++    ///     let meta = fs::metadata("some_file")?;
++    ///     println!("{}", meta.st_gid());
++    ///     Ok(())
++    /// }
++    /// ```
++    #[stable(feature = "metadata_ext2", since = "1.8.0")]
++    fn st_gid(&self) -> u32;
++    /// Returns the device ID that this file represents. Only relevant for special file.
++    ///
++    /// # Examples
++    ///
++    #[cfg_attr(target_os = "plane9", doc = "```no_run")]
++    #[cfg_attr(not(target_os = "plane9"), doc = "```ignore (needs plane9)")]
++    /// use std::fs;
++    /// use std::io;
++    /// use std::os::plane9::fs::MetadataExt;
++    ///
++    /// fn main() -> io::Result<()> {
++    ///     let meta = fs::metadata("some_file")?;
++    ///     println!("{}", meta.st_rdev());
++    ///     Ok(())
++    /// }
++    /// ```
++    #[stable(feature = "metadata_ext2", since = "1.8.0")]
++    fn st_rdev(&self) -> u64;
++    /// Returns the size of the file (if it is a regular file or a symbolic link) in bytes.
++    ///
++    /// The size of a symbolic link is the length of the pathname it contains,
++    /// without a terminating null byte.
++    ///
++    /// # Examples
++    ///
++    #[cfg_attr(target_os = "plane9", doc = "```no_run")]
++    #[cfg_attr(not(target_os = "plane9"), doc = "```ignore (needs plane9)")]
++    /// use std::fs;
++    /// use std::io;
++    /// use std::os::plane9::fs::MetadataExt;
++    ///
++    /// fn main() -> io::Result<()> {
++    ///     let meta = fs::metadata("some_file")?;
++    ///     println!("{}", meta.st_size());
++    ///     Ok(())
++    /// }
++    /// ```
++    #[stable(feature = "metadata_ext2", since = "1.8.0")]
++    fn st_size(&self) -> u64;
++    /// Returns the last access time of the file, in seconds since Unix Epoch.
++    ///
++    /// # Examples
++    ///
++    #[cfg_attr(target_os = "plane9", doc = "```no_run")]
++    #[cfg_attr(not(target_os = "plane9"), doc = "```ignore (needs plane9)")]
++    /// use std::fs;
++    /// use std::io;
++    /// use std::os::plane9::fs::MetadataExt;
++    ///
++    /// fn main() -> io::Result<()> {
++    ///     let meta = fs::metadata("some_file")?;
++    ///     println!("{}", meta.st_atime());
++    ///     Ok(())
++    /// }
++    /// ```
++    #[stable(feature = "metadata_ext2", since = "1.8.0")]
++    fn st_atime(&self) -> i64;
++    /// Returns the last access time of the file, in nanoseconds since [`st_atime`].
++    ///
++    /// [`st_atime`]: Self::st_atime
++    ///
++    /// # Examples
++    ///
++    #[cfg_attr(target_os = "plane9", doc = "```no_run")]
++    #[cfg_attr(not(target_os = "plane9"), doc = "```ignore (needs plane9)")]
++    /// use std::fs;
++    /// use std::io;
++    /// use std::os::plane9::fs::MetadataExt;
++    ///
++    /// fn main() -> io::Result<()> {
++    ///     let meta = fs::metadata("some_file")?;
++    ///     println!("{}", meta.st_atime_nsec());
++    ///     Ok(())
++    /// }
++    /// ```
++    #[stable(feature = "metadata_ext2", since = "1.8.0")]
++    fn st_atime_nsec(&self) -> i64;
++    /// Returns the last modification time of the file, in seconds since Unix Epoch.
++    ///
++    /// # Examples
++    ///
++    #[cfg_attr(target_os = "plane9", doc = "```no_run")]
++    #[cfg_attr(not(target_os = "plane9"), doc = "```ignore (needs plane9)")]
++    /// use std::fs;
++    /// use std::io;
++    /// use std::os::plane9::fs::MetadataExt;
++    ///
++    /// fn main() -> io::Result<()> {
++    ///     let meta = fs::metadata("some_file")?;
++    ///     println!("{}", meta.st_mtime());
++    ///     Ok(())
++    /// }
++    /// ```
++    #[stable(feature = "metadata_ext2", since = "1.8.0")]
++    fn st_mtime(&self) -> i64;
++    /// Returns the last modification time of the file, in nanoseconds since [`st_mtime`].
++    ///
++    /// [`st_mtime`]: Self::st_mtime
++    ///
++    /// # Examples
++    ///
++    #[cfg_attr(target_os = "plane9", doc = "```no_run")]
++    #[cfg_attr(not(target_os = "plane9"), doc = "```ignore (needs plane9)")]
++    /// use std::fs;
++    /// use std::io;
++    /// use std::os::plane9::fs::MetadataExt;
++    ///
++    /// fn main() -> io::Result<()> {
++    ///     let meta = fs::metadata("some_file")?;
++    ///     println!("{}", meta.st_mtime_nsec());
++    ///     Ok(())
++    /// }
++    /// ```
++    #[stable(feature = "metadata_ext2", since = "1.8.0")]
++    fn st_mtime_nsec(&self) -> i64;
++    /// Returns the last status change time of the file, in seconds since Unix Epoch.
++    ///
++    /// # Examples
++    ///
++    #[cfg_attr(target_os = "plane9", doc = "```no_run")]
++    #[cfg_attr(not(target_os = "plane9"), doc = "```ignore (needs plane9)")]
++    /// use std::fs;
++    /// use std::io;
++    /// use std::os::plane9::fs::MetadataExt;
++    ///
++    /// fn main() -> io::Result<()> {
++    ///     let meta = fs::metadata("some_file")?;
++    ///     println!("{}", meta.st_ctime());
++    ///     Ok(())
++    /// }
++    /// ```
++    #[stable(feature = "metadata_ext2", since = "1.8.0")]
++    fn st_ctime(&self) -> i64;
++    /// Returns the last status change time of the file, in nanoseconds since [`st_ctime`].
++    ///
++    /// [`st_ctime`]: Self::st_ctime
++    ///
++    /// # Examples
++    ///
++    #[cfg_attr(target_os = "plane9", doc = "```no_run")]
++    #[cfg_attr(not(target_os = "plane9"), doc = "```ignore (needs plane9)")]
++    /// use std::fs;
++    /// use std::io;
++    /// use std::os::plane9::fs::MetadataExt;
++    ///
++    /// fn main() -> io::Result<()> {
++    ///     let meta = fs::metadata("some_file")?;
++    ///     println!("{}", meta.st_ctime_nsec());
++    ///     Ok(())
++    /// }
++    /// ```
++    #[stable(feature = "metadata_ext2", since = "1.8.0")]
++    fn st_ctime_nsec(&self) -> i64;
++    /// Returns the "preferred" block size for efficient filesystem I/O.
++    ///
++    /// # Examples
++    ///
++    #[cfg_attr(target_os = "plane9", doc = "```no_run")]
++    #[cfg_attr(not(target_os = "plane9"), doc = "```ignore (needs plane9)")]
++    /// use std::fs;
++    /// use std::io;
++    /// use std::os::plane9::fs::MetadataExt;
++    ///
++    /// fn main() -> io::Result<()> {
++    ///     let meta = fs::metadata("some_file")?;
++    ///     println!("{}", meta.st_blksize());
++    ///     Ok(())
++    /// }
++    /// ```
++    #[stable(feature = "metadata_ext2", since = "1.8.0")]
++    fn st_blksize(&self) -> u64;
++    /// Returns the number of blocks allocated to the file, 512-byte units.
++    ///
++    /// # Examples
++    ///
++    #[cfg_attr(target_os = "plane9", doc = "```no_run")]
++    #[cfg_attr(not(target_os = "plane9"), doc = "```ignore (needs plane9)")]
++    /// use std::fs;
++    /// use std::io;
++    /// use std::os::plane9::fs::MetadataExt;
++    ///
++    /// fn main() -> io::Result<()> {
++    ///     let meta = fs::metadata("some_file")?;
++    ///     println!("{}", meta.st_blocks());
++    ///     Ok(())
++    /// }
++    /// ```
++    #[stable(feature = "metadata_ext2", since = "1.8.0")]
++    fn st_blocks(&self) -> u64;
++}
++
++#[stable(feature = "metadata_ext", since = "1.1.0")]
++impl MetadataExt for Metadata {
++    #[allow(deprecated)]
++    fn as_raw_stat(&self) -> &raw::stat {
++        unsafe { &*(self.as_inner().as_inner() as *const libc::stat as *const raw::stat) }
++    }
++    fn st_dev(&self) -> u64 {
++        self.as_inner().as_inner().st_dev as u64
++    }
++    fn st_ino(&self) -> u64 {
++        self.as_inner().as_inner().st_ino as u64
++    }
++    fn st_mode(&self) -> u32 {
++        self.as_inner().as_inner().st_mode as u32
++    }
++    fn st_nlink(&self) -> u64 {
++        self.as_inner().as_inner().st_nlink as u64
++    }
++    fn st_uid(&self) -> u32 {
++        self.as_inner().as_inner().st_uid as u32
++    }
++    fn st_gid(&self) -> u32 {
++        self.as_inner().as_inner().st_gid as u32
++    }
++    fn st_rdev(&self) -> u64 {
++        self.as_inner().as_inner().st_rdev as u64
++    }
++    fn st_size(&self) -> u64 {
++        self.as_inner().as_inner().st_size as u64
++    }
++    fn st_atime(&self) -> i64 {
++        self.as_inner().as_inner().st_atime as i64
++    }
++    fn st_atime_nsec(&self) -> i64 {
++        self.as_inner().as_inner().st_atime_nsec as i64
++    }
++    fn st_mtime(&self) -> i64 {
++        self.as_inner().as_inner().st_mtime as i64
++    }
++    fn st_mtime_nsec(&self) -> i64 {
++        self.as_inner().as_inner().st_mtime_nsec as i64
++    }
++    fn st_ctime(&self) -> i64 {
++        self.as_inner().as_inner().st_ctime as i64
++    }
++    fn st_ctime_nsec(&self) -> i64 {
++        self.as_inner().as_inner().st_ctime_nsec as i64
++    }
++    fn st_blksize(&self) -> u64 {
++        self.as_inner().as_inner().st_blksize as u64
++    }
++    fn st_blocks(&self) -> u64 {
++        self.as_inner().as_inner().st_blocks as u64
++    }
++}
+diff --git a/std/src/os/plane9/mod.rs b/std/src/os/plane9/mod.rs
+new file mode 100644
+index 0000000..6ab8db5
+--- /dev/null
++++ b/std/src/os/plane9/mod.rs
+@@ -0,0 +1,6 @@
++//! Plane 9 specific definitions
++
++#![stable(feature = "raw_ext", since = "1.1.0")]
++
++pub mod fs;
++pub mod raw;
+diff --git a/std/src/os/plane9/raw.rs b/std/src/os/plane9/raw.rs
+new file mode 100644
+index 0000000..1ed1b9b
+--- /dev/null
++++ b/std/src/os/plane9/raw.rs
+@@ -0,0 +1,62 @@
++//! Plane 9 raw type definitions
++
++#![stable(feature = "raw_ext", since = "1.1.0")]
++
++use crate::os::raw::{c_long, c_uint, c_ulong};
++
++#[stable(feature = "raw_ext", since = "1.1.0")]
++pub type dev_t = c_ulong;
++#[stable(feature = "raw_ext", since = "1.1.0")]
++pub type mode_t = c_uint;
++#[stable(feature = "pthread_t", since = "1.8.0")]
++pub type pthread_t = usize;
++#[stable(feature = "raw_ext", since = "1.1.0")]
++pub type blkcnt_t = c_long;
++#[stable(feature = "raw_ext", since = "1.1.0")]
++pub type blksize_t = c_long;
++#[stable(feature = "raw_ext", since = "1.1.0")]
++pub type ino_t = c_ulong;
++#[stable(feature = "raw_ext", since = "1.1.0")]
++pub type nlink_t = c_ulong;
++#[stable(feature = "raw_ext", since = "1.1.0")]
++pub type off_t = c_long;
++#[stable(feature = "raw_ext", since = "1.1.0")]
++pub type time_t = i64;
++
++#[repr(C)]
++#[derive(Clone)]
++#[stable(feature = "raw_ext", since = "1.1.0")]
++pub struct stat {
++    #[stable(feature = "raw_ext", since = "1.1.0")]
++    pub st_dev: dev_t,
++    #[stable(feature = "raw_ext", since = "1.1.0")]
++    pub st_ino: ino_t,
++    #[stable(feature = "raw_ext", since = "1.1.0")]
++    pub st_mode: mode_t,
++    #[stable(feature = "raw_ext", since = "1.1.0")]
++    pub st_nlink: nlink_t,
++    #[stable(feature = "raw_ext", since = "1.1.0")]
++    pub st_uid: c_uint,
++    #[stable(feature = "raw_ext", since = "1.1.0")]
++    pub st_gid: c_uint,
++    #[stable(feature = "raw_ext", since = "1.1.0")]
++    pub st_rdev: dev_t,
++    #[stable(feature = "raw_ext", since = "1.1.0")]
++    pub st_size: off_t,
++    #[stable(feature = "raw_ext", since = "1.1.0")]
++    pub st_blksize: blksize_t,
++    #[stable(feature = "raw_ext", since = "1.1.0")]
++    pub st_blocks: blkcnt_t,
++    #[stable(feature = "raw_ext", since = "1.1.0")]
++    pub st_atime: time_t,
++    #[stable(feature = "raw_ext", since = "1.1.0")]
++    pub st_atime_nsec: c_long,
++    #[stable(feature = "raw_ext", since = "1.1.0")]
++    pub st_mtime: time_t,
++    #[stable(feature = "raw_ext", since = "1.1.0")]
++    pub st_mtime_nsec: c_long,
++    #[stable(feature = "raw_ext", since = "1.1.0")]
++    pub st_ctime: time_t,
++    #[stable(feature = "raw_ext", since = "1.1.0")]
++    pub st_ctime_nsec: c_long,
++}
+diff --git a/std/src/os/unix/mod.rs b/std/src/os/unix/mod.rs
+index 436062c..5bed456 100644
+--- a/std/src/os/unix/mod.rs
++++ b/std/src/os/unix/mod.rs
+@@ -76,6 +76,8 @@ mod platform {
+     pub use crate::os::nuttx::*;
+     #[cfg(target_os = "openbsd")]
+     pub use crate::os::openbsd::*;
++    #[cfg(target_os = "plane9")]
++    pub use crate::os::plane9::*;
+     #[cfg(target_os = "redox")]
+     pub use crate::os::redox::*;
+     #[cfg(target_os = "rtems")]
+@@ -91,6 +93,7 @@ mod platform {
+ pub mod ffi;
+ pub mod fs;
+ pub mod io;
++#[cfg(not(target_os = "plane9"))]
+ pub mod net;
+ pub mod process;
+ pub mod raw;
+diff --git a/std/src/sys/args/unix.rs b/std/src/sys/args/unix.rs
+index 197931d..56547ec 100644
+--- a/std/src/sys/args/unix.rs
++++ b/std/src/sys/args/unix.rs
+@@ -84,7 +84,7 @@ pub fn args() -> Args {
+     target_os = "qnx",
+     target_os = "hurd",
+     target_os = "rtems",
+-    target_os = "nuttx",
++    any(target_os = "nuttx", target_os = "plane9"),
+ ))]
+ mod imp {
+     use crate::ffi::c_char;
+diff --git a/std/src/sys/fd/unix.rs b/std/src/sys/fd/unix.rs
+index d8cc03c..18636c8 100644
+--- a/std/src/sys/fd/unix.rs
++++ b/std/src/sys/fd/unix.rs
+@@ -84,7 +84,7 @@ const fn max_iov() -> usize {
+     target_os = "freebsd",
+     target_os = "linux",
+     target_os = "netbsd",
+-    target_os = "nuttx",
++    any(target_os = "nuttx", target_os = "plane9"),
+     target_os = "nto",
+     target_os = "qnx",
+     target_os = "openbsd",
+@@ -118,7 +118,7 @@ impl FileDesc {
+         target_os = "espidf",
+         target_os = "horizon",
+         target_os = "vita",
+-        target_os = "nuttx"
++        any(target_os = "nuttx", target_os = "plane9")
+     )))]
+     pub fn read_vectored(&self, bufs: &mut [IoSliceMut<'_>]) -> io::Result<usize> {
+         let ret = cvt(unsafe {
+@@ -135,7 +135,7 @@ impl FileDesc {
+         target_os = "espidf",
+         target_os = "horizon",
+         target_os = "vita",
+-        target_os = "nuttx"
++        any(target_os = "nuttx", target_os = "plane9")
+     ))]
+     pub fn read_vectored(&self, bufs: &mut [IoSliceMut<'_>]) -> io::Result<usize> {
+         io::default_read_vectored(|b| self.read(b), bufs)
+@@ -147,7 +147,7 @@ impl FileDesc {
+             target_os = "espidf",
+             target_os = "horizon",
+             target_os = "vita",
+-            target_os = "nuttx",
++            any(target_os = "nuttx", target_os = "plane9"),
+             target_os = "wasi",
+         )))
+     }
+@@ -368,7 +368,7 @@ impl FileDesc {
+         target_os = "espidf",
+         target_os = "horizon",
+         target_os = "vita",
+-        target_os = "nuttx"
++        any(target_os = "nuttx", target_os = "plane9")
+     )))]
+     pub fn write_vectored(&self, bufs: &[IoSlice<'_>]) -> io::Result<usize> {
+         let ret = cvt(unsafe {
+@@ -385,7 +385,7 @@ impl FileDesc {
+         target_os = "espidf",
+         target_os = "horizon",
+         target_os = "vita",
+-        target_os = "nuttx"
++        any(target_os = "nuttx", target_os = "plane9")
+     ))]
+     pub fn write_vectored(&self, bufs: &[IoSlice<'_>]) -> io::Result<usize> {
+         io::default_write_vectored(|b| self.write(b), bufs)
+@@ -397,7 +397,7 @@ impl FileDesc {
+             target_os = "espidf",
+             target_os = "horizon",
+             target_os = "vita",
+-            target_os = "nuttx",
++            any(target_os = "nuttx", target_os = "plane9"),
+             target_os = "wasi",
+         )))
+     }
+@@ -565,7 +565,7 @@ impl FileDesc {
+         target_os = "linux",
+         target_os = "cygwin",
+         target_os = "haiku",
+-        target_os = "redox",
++        any(target_os = "redox", target_os = "plane9"),
+         target_os = "vxworks",
+         target_os = "nto",
+         target_os = "qnx",
+@@ -590,7 +590,7 @@ impl FileDesc {
+         target_os = "linux",
+         target_os = "cygwin",
+         target_os = "haiku",
+-        target_os = "redox",
++        any(target_os = "redox", target_os = "plane9"),
+         target_os = "vxworks",
+         target_os = "nto",
+         target_os = "qnx",
+@@ -622,7 +622,12 @@ impl FileDesc {
+         }
+     }
+ 
+-    #[cfg(not(target_os = "linux"))]
++    #[cfg(target_os = "plane9")]
++    pub fn set_nonblocking(&self, _nonblocking: bool) -> io::Result<()> {
++        Err(io::Error::UNSUPPORTED_PLATFORM)
++    }
++
++    #[cfg(not(any(target_os = "linux", target_os = "plane9")))]
+     pub fn set_nonblocking(&self, nonblocking: bool) -> io::Result<()> {
+         unsafe {
+             let previous = cvt(libc::fcntl(self.as_raw_fd(), libc::F_GETFL))?;
+diff --git a/std/src/sys/fs/unix.rs b/std/src/sys/fs/unix.rs
+index ef438e2..6580bdb 100644
+--- a/std/src/sys/fs/unix.rs
++++ b/std/src/sys/fs/unix.rs
+@@ -265,7 +265,7 @@ struct DirStream(*mut libc::DIR);
+ // dir::Dir requires openat support
+ cfg_select! {
+     any(
+-        target_os = "redox",
++        any(target_os = "redox", target_os = "plane9"),
+         target_os = "espidf",
+         target_os = "horizon",
+         target_os = "vita",
+@@ -796,7 +796,7 @@ impl ReadDir {
+         cfg_select! {
+             // Some targets don't have `dirfd`. Open `Dir` based on path.
+             any(
+-                target_os = "redox",
++                any(target_os = "redox", target_os = "plane9"),
+                 target_os = "espidf",
+                 target_os = "horizon",
+                 target_os = "vita",
+@@ -1012,7 +1012,7 @@ impl Drop for DirStream {
+     fn drop(&mut self) {
+         // dirfd isn't supported everywhere
+         #[cfg(not(any(
+-            target_os = "redox",
++            any(target_os = "redox", target_os = "plane9"),
+             target_os = "nto",
+             target_os = "qnx",
+             target_os = "vita",
+@@ -1052,7 +1052,7 @@ impl DirEntry {
+         cfg_select! {
+             // Use directory handle where possible
+             not(any(
+-                target_os = "redox",
++                any(target_os = "redox", target_os = "plane9"),
+                 target_os = "nto",
+                 target_os = "qnx",
+                 target_os = "vita",
+@@ -1226,11 +1226,16 @@ impl OpenOptions {
+ 
+         // ESP-IDF and Horizon do not support O_NOFOLLOW, so we skip setting it.
+         // Their filesystems do not have symbolic links, so no special handling is required.
+-        #[cfg(not(any(target_os = "espidf", target_os = "horizon")))]
++        #[cfg(not(any(any(target_os = "espidf", target_os = "plane9"), target_os = "horizon")))]
+         if self.nofollow {
+             flags |= libc::O_NOFOLLOW;
+         }
+ 
++        #[cfg(target_os = "plane9")]
++        if self.nonblocking {
++            return Err(io::Error::UNSUPPORTED_PLATFORM);
++        }
++        #[cfg(not(target_os = "plane9"))]
+         if self.nonblocking {
+             flags |= libc::O_NONBLOCK;
+         }
+@@ -1687,19 +1692,24 @@ impl File {
+                         return Ok(());
+                     }
+                 }
+-                let times = [
+-                    file_time_to_timespec(times.accessed)?,
+-                    file_time_to_timespec(times.modified)?,
+-                ];
+-                cvt(unsafe { libc::futimens(self.as_raw_fd(), times.as_ptr()) })?;
+-                Ok(())
++                #[cfg(target_os = "plane9")]
++                return Err(io::Error::UNSUPPORTED_PLATFORM);
++                #[cfg(not(target_os = "plane9"))]
++                {
++                    let times = [
++                        file_time_to_timespec(times.accessed)?,
++                        file_time_to_timespec(times.modified)?,
++                    ];
++                    cvt(unsafe { libc::futimens(self.as_raw_fd(), times.as_ptr()) })?;
++                    Ok(())
++                }
+             }
+         }
+     }
+ }
+ 
+ #[cfg(not(any(
+-    target_os = "redox",
++    any(target_os = "redox", target_os = "plane9"),
+     target_os = "espidf",
+     target_os = "horizon",
+     target_os = "nuttx",
+@@ -2122,7 +2132,7 @@ pub fn link(original: &CStr, link: &CStr) -> io::Result<()> {
+             // symlinks, so rely on the `symlink_hard_link` test in
+             // library/std/src/fs/tests.rs to check the behavior.
+             target_os = "vxworks",
+-            target_os = "redox",
++            any(target_os = "redox", target_os = "plane9"),
+             target_os = "espidf",
+             // Other misc platforms
+             target_os = "horizon",
+@@ -2209,7 +2219,7 @@ fn open_from(from: &Path) -> io::Result<(crate::fs::File, crate::fs::Metadata)>
+ fn set_times_impl(p: &CStr, times: FileTimes, follow_symlinks: bool) -> io::Result<()> {
+     cfg_select! {
+         any(
+-            target_os = "redox",
++            any(target_os = "redox", target_os = "plane9"),
+             target_os = "espidf",
+             target_os = "horizon",
+             target_os = "nuttx",
+@@ -2520,7 +2530,7 @@ pub use remove_dir_impl::remove_dir_all;
+ 
+ // Fallback for REDOX, ESP-ID, Horizon, Vita, Vxworks and Miri
+ #[cfg(any(
+-    target_os = "redox",
++    any(target_os = "redox", target_os = "plane9"),
+     target_os = "espidf",
+     target_os = "horizon",
+     target_os = "vita",
+@@ -2536,7 +2546,7 @@ mod remove_dir_impl {
+ 
+ // Modern implementation using openat(), unlinkat() and fdopendir()
+ #[cfg(not(any(
+-    target_os = "redox",
++    any(target_os = "redox", target_os = "plane9"),
+     target_os = "espidf",
+     target_os = "horizon",
+     target_os = "vita",
+diff --git a/std/src/sys/io/error/unix.rs b/std/src/sys/io/error/unix.rs
+index 5f60abf..e1920cc 100644
+--- a/std/src/sys/io/error/unix.rs
++++ b/std/src/sys/io/error/unix.rs
+@@ -18,6 +18,7 @@ unsafe extern "C" {
+             target_os = "l4re",
+             target_os = "hurd",
+             target_os = "teeos",
++            target_os = "plane9",
+         ),
+         link_name = "__errno_location"
+     )]
+diff --git a/std/src/sys/net/connection/mod.rs b/std/src/sys/net/connection/mod.rs
+index 49a0f47..ef83f66 100644
+--- a/std/src/sys/net/connection/mod.rs
++++ b/std/src/sys/net/connection/mod.rs
+@@ -1,6 +1,6 @@
+ cfg_select! {
+     any(
+-        target_family = "unix",
++        all(target_family = "unix", not(target_os = "plane9")),
+         target_os = "windows",
+         target_os = "hermit",
+         all(target_os = "wasi", any(target_env = "p2", target_env = "p3")),
+diff --git a/std/src/sys/pal/unix/mod.rs b/std/src/sys/pal/unix/mod.rs
+index 9b6eec8..ac5c904 100644
+--- a/std/src/sys/pal/unix/mod.rs
++++ b/std/src/sys/pal/unix/mod.rs
+@@ -379,6 +379,7 @@ cfg_select! {
+     target_os = "vita",
+     target_os = "nuttx",
+     target_os = "l4re",
++    target_os = "plane9",
+ ))]
+ pub fn unsupported<T>() -> crate::io::Result<T> {
+     Err(unsupported_err())
+@@ -390,6 +391,7 @@ pub fn unsupported<T>() -> crate::io::Result<T> {
+     target_os = "vita",
+     target_os = "nuttx",
+     target_os = "l4re",
++    target_os = "plane9",
+ ))]
+ pub fn unsupported_err() -> crate::io::Error {
+     io::Error::UNSUPPORTED_PLATFORM
+diff --git a/std/src/sys/paths/unix.rs b/std/src/sys/paths/unix.rs
+index 756c5ec..fee2791 100644
+--- a/std/src/sys/paths/unix.rs
++++ b/std/src/sys/paths/unix.rs
+@@ -129,7 +129,7 @@ impl fmt::Display for JoinPathsError {
+ 
+ impl crate::error::Error for JoinPathsError {}
+ 
+-#[cfg(target_os = "aix")]
++#[cfg(any(target_os = "aix", target_os = "plane9"))]
+ pub fn current_exe() -> io::Result<PathBuf> {
+     #[cfg(test)]
+     use realstd::env;
+diff --git a/std/src/sys/process/unix/unix.rs b/std/src/sys/process/unix/unix.rs
+index 40c907d..c620c76 100644
+--- a/std/src/sys/process/unix/unix.rs
++++ b/std/src/sys/process/unix/unix.rs
+@@ -301,7 +301,7 @@ impl Command {
+         {
+             if let Some(_g) = self.get_groups() {
+                 //FIXME: Redox kernel does not support setgroups yet
+-                #[cfg(not(target_os = "redox"))]
++                #[cfg(not(any(target_os = "redox", target_os = "plane9")))]
+                 cvt(libc::setgroups(_g.len().try_into().unwrap(), _g.as_ptr()))?;
+             }
+             if let Some(u) = self.get_gid() {
+@@ -315,7 +315,7 @@ impl Command {
+                 // uid has dropped, we may still have groups that enable us to
+                 // do super-user things.
+                 //FIXME: Redox kernel does not support setgroups yet
+-                #[cfg(not(target_os = "redox"))]
++                #[cfg(not(any(target_os = "redox", target_os = "plane9")))]
+                 if self.get_groups().is_none() {
+                     let res = cvt(libc::setgroups(0, crate::ptr::null()));
+                     if let Err(e) = res {
+diff --git a/std/src/sys/random/mod.rs b/std/src/sys/random/mod.rs
+index 23f6ce8..e4cc9a9 100644
+--- a/std/src/sys/random/mod.rs
++++ b/std/src/sys/random/mod.rs
+@@ -49,7 +49,7 @@ cfg_select! {
+         mod getrandom;
+         pub use getrandom::fill_bytes;
+     }
+-    any(target_os = "aix", target_os = "hurd", target_os = "nto", target_os = "qnx") => {
++    any(target_os = "aix", target_os = "hurd", target_os = "nto", target_os = "qnx", target_os = "plane9") => {
+         mod unix_legacy;
+         pub use unix_legacy::fill_bytes;
+     }
+diff --git a/std/src/sys/thread/unix.rs b/std/src/sys/thread/unix.rs
+index fdf6cb7..f1d5a4b 100644
+--- a/std/src/sys/thread/unix.rs
++++ b/std/src/sys/thread/unix.rs
+@@ -425,6 +425,9 @@ fn truncate_cstr<const MAX_WITH_NUL: usize>(cstr: &CStr) -> [libc::c_char; MAX_W
+     result
+ }
+ 
++#[cfg(target_os = "plane9")]
++pub fn set_name(_name: &CStr) {}
++
+ #[cfg(target_os = "android")]
+ pub fn set_name(name: &CStr) {
+     const PR_SET_NAME: libc::c_int = 15;

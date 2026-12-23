@@ -25,6 +25,7 @@ sed -e "s|@LIB@|$lib|g" -e "s|@LIBGCC@|$libgcc|g" \
     "$src/toolchain/plane9.specs.in" >"$lib/plane9.specs"
 # Many configure scripts add -lm unconditionally.
 [ -e "$lib/libm.a" ] || ar rcs "$lib/libm.a"
+[ -e "$lib/libpthread.a" ] || ar rcs "$lib/libpthread.a"
 
 sed -e "s|@CC@|$cc|g" -e "s|@SYSROOT@|$sysroot|g" \
     "$src/toolchain/gcc.in" >"$prefix/bin/$target-gcc"
