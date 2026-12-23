@@ -36,3 +36,4 @@ char *strdup(const char *s);
 char *strndup(const char *s, size_t n);
 
 char *strerror(int errnum);
+int strerror_r(int errnum, char *buf, size_t len);

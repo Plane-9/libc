@@ -25,6 +25,8 @@ void *malloc(size_t size);
 void free(void *ptr);
 void *calloc(size_t num, size_t size);
 void *realloc(void *ptr, size_t new_size);
+void *aligned_alloc(size_t alignment, size_t size);
+int posix_memalign(void **ptr, size_t alignment, size_t size);
 
 int atoi(const char *s);
 long atol(const char *s);
@@ -62,6 +64,7 @@ int unsetenv(const char *name);
 int putenv(char *string);
 
 int mkstemp(char *tmpl);
+char *realpath(const char *restrict path, char *restrict resolved);
 
 int mblen(const char *s, size_t n);
 int mbtowc(wchar_t *restrict pwc, const char *restrict s, size_t n);

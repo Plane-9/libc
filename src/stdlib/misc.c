@@ -1,16 +1,42 @@
+#include "internal/lock.h"
+#include <pwd.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 extern char **environ;
 
-char *getenv(const char *name) {
-  if (!environ || !name || !*name)
+/* The OS passes no environment, yet programs (Vim, shells) expect HOME.
+ * Fall back to the home directory from the user database. */
+static char *default_home(void) {
+  static char home[4096];
+  static int tried;
+  if (!tried) {
+    tried = 1;
+    struct passwd *pw = getpwuid(getuid());
+    if (pw && pw->pw_dir && *pw->pw_dir && strlen(pw->pw_dir) < sizeof home)
+      strcpy(home, pw->pw_dir);
+  }
+  return *home ? home : NULL;
+}
+
+static char *lookup(const char *name) {
+  if (!name || !*name)
     return NULL;
+  if (!environ)
+    return strcmp(name, "HOME") == 0 ? default_home() : NULL;
   size_t n = strlen(name);
   for (char **e = environ; *e; e++)
     if (strncmp(*e, name, n) == 0 && (*e)[n] == '=')
       return *e + n + 1;
-  return NULL;
+  return strcmp(name, "HOME") == 0 ? default_home() : NULL;
+}
+
+char *getenv(const char *name) {
+  __env_fork_lock();
+  char *value = lookup(name);
+  __env_fork_unlock();
+  return value;
 }
 
 int abs(int n) { return n < 0 ? -n : n; }
