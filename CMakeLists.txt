@@ -79,6 +79,8 @@ add_library(c STATIC
     src/termios/ioctl.c
     src/signal/signal.c
     src/signal/sleep.S
+    src/setjmp/setjmp.S
+    src/setjmp/setjmp.c
 
     src/wchar/multibyte.c
     src/wchar/wstring.c

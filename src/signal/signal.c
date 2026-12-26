@@ -30,6 +30,8 @@ static sigset_t pending;
 static int installed;
 /* Set when a handler ran on this thread. */
 static _Thread_local int caught;
+/* What the running note handler of this thread interrupted. */
+static _Thread_local struct __saved *interrupted;
 
 sigset_t __get_sigmask(void) { return blocked; }
 void __set_sigmask(sigset_t mask) { blocked = mask; }
@@ -113,11 +115,28 @@ static void on_note(struct __saved *saved, const char *note, size_t len) {
     __exit_note(note, len);
   if (is_fault(sig) && blocked & BIT(sig))
     __die(sig);
+  interrupted = saved;
   deliver(sig);
   deliver_pending();
+  interrupted = NULL;
   errno = error;
   __noted(saved);
   __die(SIGSEGV); /* noted only returns if the saved state is bad */
+}
+
+void __leave_handler(uint64_t sp, void (*then)(jmp_buf, int), jmp_buf env,
+                     int val) {
+  struct __saved *saved = interrupted;
+  if (!saved || sp < (uint64_t)saved)
+    return;
+  interrupted = NULL;
+  saved->rip = (uint64_t)then;
+  saved->rsp = (sp & ~15UL) - 8; /* as after a call */
+  saved->rflags = 0;
+  saved->rdi = (uint64_t)env;
+  saved->rsi = (uint64_t)val;
+  __noted(saved);
+  __die(SIGSEGV);
 }
 
 static int install(void) {
