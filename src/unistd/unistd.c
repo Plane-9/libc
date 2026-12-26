@@ -105,6 +105,18 @@ static int dup_via_ctrl(int from, int to) {
   return r < 0 ? -1 : to;
 }
 
+/* Only the kernel picks free descriptors, so threads never get the same one. */
+static int dup_from(int fd, int min) {
+  int copy = dup_via_ctrl(fd, -1);
+  if (copy < 0 || copy >= min)
+    return copy;
+  int higher = dup_from(fd, min);
+  int saved = errno;
+  close(copy);
+  errno = saved;
+  return higher;
+}
+
 int dup(int fd) {
   if (!is_open(fd)) {
     errno = EBADF;
@@ -154,13 +166,7 @@ int fcntl(int fd, int cmd, ...) {
       errno = EINVAL;
       return -1;
     }
-    while (arg < getdtablesize() && is_open(arg))
-      arg++;
-    if (arg == getdtablesize()) {
-      errno = EMFILE;
-      return -1;
-    }
-    int copy = dup_via_ctrl(fd, arg);
+    int copy = dup_from(fd, arg);
     if (copy >= 0 && cmd == F_DUPFD_CLOEXEC &&
         __fdflags((uint32_t)copy, FD_CLOEXEC) < 0)
       return -1;
