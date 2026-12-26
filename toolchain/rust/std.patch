@@ -22,116 +22,6 @@ index 98856b5..6a895a0 100644
  
          // See src/bootstrap/src/core/build_steps/synthetic_targets.rs
          || env::var("RUSTC_BOOTSTRAP_SYNTHETIC_TARGET").is_ok()
-diff --git a/std/src/os/fd/mod.rs b/std/src/os/fd/mod.rs
-index 735f1cf..808c1bd 100644
---- a/std/src/os/fd/mod.rs
-+++ b/std/src/os/fd/mod.rs
-@@ -13,7 +13,7 @@ mod raw;
- mod owned;
- 
- // Implementations for `AsRawFd` etc. for network types.
--#[cfg(not(target_os = "trusty"))]
-+#[cfg(not(any(target_os = "trusty", target_os = "plane9")))]
- mod net;
- 
- // Implementation of stdio file descriptor constants.
-diff --git a/std/src/os/fd/owned.rs b/std/src/os/fd/owned.rs
-index 50f3fda..7ee65ea 100644
---- a/std/src/os/fd/owned.rs
-+++ b/std/src/os/fd/owned.rs
-@@ -360,7 +360,7 @@ impl From<OwnedFd> for fs::File {
- }
- 
- #[stable(feature = "io_safety", since = "1.63.0")]
--#[cfg(not(target_os = "trusty"))]
-+#[cfg(not(any(target_os = "trusty", target_os = "plane9")))]
- impl AsFd for crate::net::TcpStream {
-     #[inline]
-     #[rustdoc_skip_body]
-@@ -370,7 +370,7 @@ impl AsFd for crate::net::TcpStream {
- }
- 
- #[stable(feature = "io_safety", since = "1.63.0")]
--#[cfg(not(target_os = "trusty"))]
-+#[cfg(not(any(target_os = "trusty", target_os = "plane9")))]
- impl From<crate::net::TcpStream> for OwnedFd {
-     /// Takes ownership of a [`TcpStream`](crate::net::TcpStream)'s socket file descriptor.
-     #[inline]
-@@ -381,7 +381,7 @@ impl From<crate::net::TcpStream> for OwnedFd {
- }
- 
- #[stable(feature = "io_safety", since = "1.63.0")]
--#[cfg(not(target_os = "trusty"))]
-+#[cfg(not(any(target_os = "trusty", target_os = "plane9")))]
- impl From<OwnedFd> for crate::net::TcpStream {
-     #[inline]
-     #[rustdoc_skip_body]
-@@ -393,7 +393,7 @@ impl From<OwnedFd> for crate::net::TcpStream {
- }
- 
- #[stable(feature = "io_safety", since = "1.63.0")]
--#[cfg(not(target_os = "trusty"))]
-+#[cfg(not(any(target_os = "trusty", target_os = "plane9")))]
- impl AsFd for crate::net::TcpListener {
-     #[inline]
-     #[rustdoc_skip_body]
-@@ -403,7 +403,7 @@ impl AsFd for crate::net::TcpListener {
- }
- 
- #[stable(feature = "io_safety", since = "1.63.0")]
--#[cfg(not(target_os = "trusty"))]
-+#[cfg(not(any(target_os = "trusty", target_os = "plane9")))]
- impl From<crate::net::TcpListener> for OwnedFd {
-     /// Takes ownership of a [`TcpListener`](crate::net::TcpListener)'s socket file descriptor.
-     #[inline]
-@@ -414,7 +414,7 @@ impl From<crate::net::TcpListener> for OwnedFd {
- }
- 
- #[stable(feature = "io_safety", since = "1.63.0")]
--#[cfg(not(target_os = "trusty"))]
-+#[cfg(not(any(target_os = "trusty", target_os = "plane9")))]
- impl From<OwnedFd> for crate::net::TcpListener {
-     #[inline]
-     #[rustdoc_skip_body]
-@@ -426,7 +426,7 @@ impl From<OwnedFd> for crate::net::TcpListener {
- }
- 
- #[stable(feature = "io_safety", since = "1.63.0")]
--#[cfg(not(target_os = "trusty"))]
-+#[cfg(not(any(target_os = "trusty", target_os = "plane9")))]
- impl AsFd for crate::net::UdpSocket {
-     #[inline]
-     #[rustdoc_skip_body]
-@@ -436,7 +436,7 @@ impl AsFd for crate::net::UdpSocket {
- }
- 
- #[stable(feature = "io_safety", since = "1.63.0")]
--#[cfg(not(target_os = "trusty"))]
-+#[cfg(not(any(target_os = "trusty", target_os = "plane9")))]
- impl From<crate::net::UdpSocket> for OwnedFd {
-     /// Takes ownership of a [`UdpSocket`](crate::net::UdpSocket)'s file descriptor.
-     #[inline]
-@@ -447,7 +447,7 @@ impl From<crate::net::UdpSocket> for OwnedFd {
- }
- 
- #[stable(feature = "io_safety", since = "1.63.0")]
--#[cfg(not(target_os = "trusty"))]
-+#[cfg(not(any(target_os = "trusty", target_os = "plane9")))]
- impl From<OwnedFd> for crate::net::UdpSocket {
-     #[inline]
-     #[rustdoc_skip_body]
-@@ -499,7 +499,10 @@ pub(crate) macro unsafe_impl_fd_asrefs {
-     )*}
- }
- 
--#[cfg(not(target_os = "trusty"))]
-+#[cfg(target_os = "plane9")]
-+unsafe_impl_fd_asrefs!(crate::fs::File);
-+
-+#[cfg(not(any(target_os = "trusty", target_os = "plane9")))]
- unsafe_impl_fd_asrefs!(
-     crate::fs::File,
-     crate::net::TcpStream,
 diff --git a/std/src/os/mod.rs b/std/src/os/mod.rs
 index f95c6ac..591f7b7 100644
 --- a/std/src/os/mod.rs
@@ -664,7 +554,7 @@ index 197931d..56547ec 100644
  mod imp {
      use crate::ffi::c_char;
 diff --git a/std/src/sys/fd/unix.rs b/std/src/sys/fd/unix.rs
-index d8cc03c..18636c8 100644
+index d8cc03c..ffb2cdd 100644
 --- a/std/src/sys/fd/unix.rs
 +++ b/std/src/sys/fd/unix.rs
 @@ -84,7 +84,7 @@ const fn max_iov() -> usize {
@@ -748,20 +638,6 @@ index d8cc03c..18636c8 100644
          target_os = "vxworks",
          target_os = "nto",
          target_os = "qnx",
-@@ -622,7 +622,12 @@ impl FileDesc {
-         }
-     }
- 
--    #[cfg(not(target_os = "linux"))]
-+    #[cfg(target_os = "plane9")]
-+    pub fn set_nonblocking(&self, _nonblocking: bool) -> io::Result<()> {
-+        Err(io::Error::UNSUPPORTED_PLATFORM)
-+    }
-+
-+    #[cfg(not(any(target_os = "linux", target_os = "plane9")))]
-     pub fn set_nonblocking(&self, nonblocking: bool) -> io::Result<()> {
-         unsafe {
-             let previous = cvt(libc::fcntl(self.as_raw_fd(), libc::F_GETFL))?;
 diff --git a/std/src/sys/fs/unix.rs b/std/src/sys/fs/unix.rs
 index ef438e2..6580bdb 100644
 --- a/std/src/sys/fs/unix.rs
@@ -900,18 +776,78 @@ index 5f60abf..e1920cc 100644
          ),
          link_name = "__errno_location"
      )]
-diff --git a/std/src/sys/net/connection/mod.rs b/std/src/sys/net/connection/mod.rs
-index 49a0f47..ef83f66 100644
---- a/std/src/sys/net/connection/mod.rs
-+++ b/std/src/sys/net/connection/mod.rs
-@@ -1,6 +1,6 @@
- cfg_select! {
-     any(
--        target_family = "unix",
-+        all(target_family = "unix", not(target_os = "plane9")),
-         target_os = "windows",
-         target_os = "hermit",
-         all(target_os = "wasi", any(target_env = "p2", target_env = "p3")),
+diff --git a/std/src/sys/net/connection/socket/mod.rs b/std/src/sys/net/connection/socket/mod.rs
+index 7fbd12e..dc3fc33 100644
+--- a/std/src/sys/net/connection/socket/mod.rs
++++ b/std/src/sys/net/connection/socket/mod.rs
+@@ -67,6 +67,7 @@ const SOCK_NONBLOCK: i32 = cfg_select! {
+         target_os = "linux",
+         target_os = "netbsd",
+         target_os = "openbsd",
++        target_os = "plane9",
+     ) => c::SOCK_NONBLOCK,
+     _ => 0,
+ };
+@@ -108,6 +109,7 @@ cfg_select! {
+         target_os = "nto",
+         target_os = "qnx",
+         target_os = "cygwin",
++        target_os = "plane9",
+     ) => {
+         use libc::MSG_NOSIGNAL;
+     }
+diff --git a/std/src/sys/net/connection/socket/unix.rs b/std/src/sys/net/connection/socket/unix.rs
+index d650b94..729644c 100644
+--- a/std/src/sys/net/connection/socket/unix.rs
++++ b/std/src/sys/net/connection/socket/unix.rs
+@@ -78,6 +78,7 @@ impl Socket {
+                 target_os = "nto",
+                 target_os = "qnx",
+                 target_os = "solaris",
++                target_os = "plane9",
+             ) => {
+                 // On platforms that support it we pass the SOCK_CLOEXEC
+                 // flag to atomically create the socket and set it as
+@@ -112,7 +113,7 @@ impl Socket {
+         }
+     }
+ 
+-    #[cfg(not(any(target_os = "vxworks", target_os = "wasi")))]
++    #[cfg(not(any(target_os = "vxworks", target_os = "wasi", target_os = "plane9")))]
+     pub fn new_pair(fam: c_int, ty: c_int) -> io::Result<(Socket, Socket)> {
+         unsafe {
+             let mut fds = [0, 0];
+@@ -252,6 +253,7 @@ impl Socket {
+                 target_os = "netbsd",
+                 target_os = "openbsd",
+                 target_os = "cygwin",
++                target_os = "plane9",
+             ) => unsafe {
+                 let fd =
+                     cvt_r(|| libc::accept4(self.as_raw_fd(), storage, len, libc::SOCK_CLOEXEC))?;
+@@ -581,7 +583,12 @@ impl Socket {
+         Ok(local_creds_persistent != 0)
+     }
+ 
+-    #[cfg(not(any(target_os = "solaris", target_os = "illumos", target_os = "vita")))]
++    #[cfg(not(any(
++        target_os = "solaris",
++        target_os = "illumos",
++        target_os = "vita",
++        target_os = "plane9"
++    )))]
+     pub fn set_nonblocking(&self, nonblocking: bool) -> io::Result<()> {
+         let mut nonblocking = nonblocking as libc::c_int;
+         cvt(unsafe { libc::ioctl(self.as_raw_fd(), libc::FIONBIO, &mut nonblocking) }).map(drop)
+@@ -593,7 +600,7 @@ impl Socket {
+         unsafe { setsockopt(self, libc::SOL_SOCKET, libc::SO_NONBLOCK, option) }
+     }
+ 
+-    #[cfg(any(target_os = "solaris", target_os = "illumos"))]
++    #[cfg(any(target_os = "solaris", target_os = "illumos", target_os = "plane9"))]
+     pub fn set_nonblocking(&self, nonblocking: bool) -> io::Result<()> {
+         // FIONBIO is inadequate for sockets on illumos/Solaris, so use the
+         // fcntl(F_[GS]ETFL)-based method provided by FileDesc instead.
 diff --git a/std/src/sys/pal/unix/mod.rs b/std/src/sys/pal/unix/mod.rs
 index 9b6eec8..ac5c904 100644
 --- a/std/src/sys/pal/unix/mod.rs

@@ -27,4 +27,6 @@ plane9-cargo build --release
 
 Re-run both scripts after changing the libc, and `cargo clean` after changing std or `rust-libc`.
 
-Not supported yet: networking, non-blocking I/O, file times, backtraces and thread names.
+`std::net` works within the limits above, so IPv6, `peek`, TTL and multicast fail.
+
+Not supported yet: `std::os::unix::net`, non-blocking I/O other than on sockets, file times, backtraces and thread names.
