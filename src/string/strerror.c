@@ -77,6 +77,44 @@ char *strerror(int e) {
     return "Illegal byte sequence";
   case ETIMEDOUT:
     return "Timed out";
+  case ENOTSOCK:
+    return "Not a socket";
+  case EDESTADDRREQ:
+    return "Destination address required";
+  case EMSGSIZE:
+    return "Message too long";
+  case ENOPROTOOPT:
+    return "Protocol option not available";
+  case EPROTONOSUPPORT:
+    return "Protocol not supported";
+  case EAFNOSUPPORT:
+    return "Address family not supported";
+  case EADDRINUSE:
+    return "Address already in use";
+  case EADDRNOTAVAIL:
+    return "Address not available";
+  case ENETDOWN:
+    return "Network is down";
+  case ENETUNREACH:
+    return "Network is unreachable";
+  case ECONNABORTED:
+    return "Connection aborted";
+  case ECONNRESET:
+    return "Connection reset by peer";
+  case ENOBUFS:
+    return "No buffer space available";
+  case EISCONN:
+    return "Already connected";
+  case ENOTCONN:
+    return "Not connected";
+  case ECONNREFUSED:
+    return "Connection refused";
+  case EHOSTUNREACH:
+    return "No route to host";
+  case EALREADY:
+    return "Connection already in progress";
+  case EINPROGRESS:
+    return "Operation in progress";
   default:
     return "Unknown error";
   }
