@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <sys/time.h>
+#include <sys/times.h>
 #include <time.h>
 
 #define NS_PER_SEC 1000000000L
@@ -501,7 +502,8 @@ int setitimer(int which, const struct itimerval *restrict new_value,
   }
   if (old_value)
     *old_value = (struct itimerval){{0, 0}, {0, 0}};
-  if (new_value && (new_value->it_value.tv_sec || new_value->it_value.tv_usec)) {
+  if (new_value &&
+      (new_value->it_value.tv_sec || new_value->it_value.tv_usec)) {
     errno = ENOSYS;
     return -1;
   }
@@ -515,4 +517,13 @@ int getitimer(int which, struct itimerval *value) {
   }
   *value = (struct itimerval){{0, 0}, {0, 0}};
   return 0;
+}
+
+clock_t times(struct tms *buf) {
+  if (buf)
+    memset(buf, 0, sizeof *buf);
+  struct timespec now;
+  if (clock_gettime(CLOCK_MONOTONIC, &now) < 0)
+    return -1;
+  return now.tv_sec * 100 + now.tv_nsec / 10000000;
 }

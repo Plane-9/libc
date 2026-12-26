@@ -35,5 +35,9 @@ char *strtok_r(char *restrict s, const char *restrict delim,
 char *strdup(const char *s);
 char *strndup(const char *s, size_t n);
 
+/* Like strcpy and strncpy, but return where the string ends in `dst`. */
+char *stpcpy(char *restrict dst, const char *restrict src);
+char *stpncpy(char *restrict dst, const char *restrict src, size_t n);
+char *strsignal(int sig);
 char *strerror(int errnum);
 int strerror_r(int errnum, char *buf, size_t len);

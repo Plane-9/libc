@@ -190,3 +190,16 @@ char *strndup(const char *s, size_t max) {
   p[n] = '\0';
   return p;
 }
+
+char *stpcpy(char *restrict dst, const char *restrict src) {
+  while ((*dst = *src++))
+    dst++;
+  return dst;
+}
+
+char *stpncpy(char *restrict dst, const char *restrict src, size_t n) {
+  size_t len = strnlen(src, n);
+  memcpy(dst, src, len);
+  memset(dst + len, 0, n - len);
+  return dst + len;
+}
