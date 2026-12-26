@@ -556,7 +556,7 @@ int fclose(FILE *f) {
   list_remove(f);
   flockfile(f);
   int r = (f->wpos && flush_write(f) == EOF) ? EOF : 0;
-  if (__close(f->fd) < 0)
+  if (close((int)f->fd) < 0)
     r = EOF;
   if (f->flags & F_OWNBUF)
     free(f->buf);

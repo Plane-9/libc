@@ -9,6 +9,8 @@
 #define O_APPEND 16
 #define O_EXCL   32
 #define O_CLOEXEC 64
+/* Only for fcntl on sockets. */
+#define O_NONBLOCK 2048
 
 #define O_ACCMODE 3
 

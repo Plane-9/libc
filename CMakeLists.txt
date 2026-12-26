@@ -35,6 +35,12 @@ add_library(c STATIC
     src/unistd/exec.c
     src/unistd/misc.c
     src/unistd/getopt.c
+    src/unistd/uio.c
+
+    src/net/core.c
+    src/net/socket.c
+    src/net/inet.c
+    src/net/netdb.c
 
     src/assert/assert.c
     src/inttypes/inttypes.c

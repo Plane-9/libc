@@ -1,4 +1,5 @@
 #include "internal/path.h"
+#include "internal/socket.h"
 #include "unistd/internal.h"
 #include <errno.h>
 #include <fcntl.h>
@@ -101,6 +102,8 @@ static int dup_via_ctrl(int from, int to) {
   int saved = errno;
   if (r < 0 || to != (int)ctrl)
     __close((uint32_t)ctrl);
+  if (r >= 0)
+    __sock_dup(from, to);
   errno = saved;
   return r < 0 ? -1 : to;
 }
@@ -176,14 +179,27 @@ int fcntl(int fd, int cmd, ...) {
     return (int)__fdflags((uint32_t)fd, UINT64_MAX);
   case F_SETFD:
     return __fdflags((uint32_t)fd, (uint64_t)arg) < 0 ? -1 : 0;
-  case F_GETFL:
-    return file_flags(fd);
+  case F_GETFL: {
+    int flags = file_flags(fd);
+    struct __sock *s = __sock_known(fd);
+    if (flags >= 0 && s && s->flags & __SOCK_NONBLOCK)
+      flags |= O_NONBLOCK;
+    return flags;
+  }
   case F_SETFL: {
-    /* Only the append flag could change, and the kernel cannot. */
     int flags = file_flags(fd);
     if (flags < 0)
       return -1;
-    if ((arg & O_APPEND) != (flags & O_APPEND)) {
+    struct __sock *s = __sock_get(fd);
+    if (s) {
+      s->flags &= ~(uint32_t)__SOCK_NONBLOCK;
+      if (arg & O_NONBLOCK)
+        s->flags |= __SOCK_NONBLOCK;
+      __sock_share(s);
+      return 0;
+    }
+    /* The kernel cannot change flags, and only sockets can be non-blocking. */
+    if (arg & O_NONBLOCK || (arg & O_APPEND) != (flags & O_APPEND)) {
       errno = EINVAL;
       return -1;
     }
