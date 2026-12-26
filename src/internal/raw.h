@@ -34,6 +34,7 @@ typedef long unsigned int sysarg_t;
 #define SYS_POLL 34
 #define SYS_FDFLAGS 35
 #define SYS_FSETSTAT 36
+#define SYS_NOTEACT 37
 
 sysarg_t __syscall(sysarg_t num, sysarg_t a, sysarg_t b, sysarg_t c, sysarg_t d,
                    sysarg_t e, sysarg_t f);
@@ -42,6 +43,7 @@ sysarg_t __syscall(sysarg_t num, sysarg_t a, sysarg_t b, sysarg_t c, sysarg_t d,
 sysarg_t __syscall_ret(sysarg_t ret);
 
 sysarg_t __sys_exit(sysarg_t code, sysarg_t flags);
+sysarg_t __sys_exit_note(sysarg_t note_ptr, sysarg_t note_len);
 sysarg_t __sys_write(sysarg_t fd, sysarg_t buf, sysarg_t buf_len,
                      sysarg_t offset);
 sysarg_t __sys_read(sysarg_t fd, sysarg_t buf, sysarg_t buf_len,
@@ -78,6 +80,7 @@ sysarg_t __sys_futex(sysarg_t addr, sysarg_t op, sysarg_t value,
                      sysarg_t timeout_ns);
 sysarg_t __sys_notify(sysarg_t handler);
 sysarg_t __sys_noted(sysarg_t saved);
+sysarg_t __sys_noteact(sysarg_t note_ptr, sysarg_t note_len, sysarg_t action);
 sysarg_t __sys_tls(sysarg_t addr);
 sysarg_t __sys_clock(sysarg_t id);
 sysarg_t __sys_poll(sysarg_t fds_ptr, sysarg_t nfds, sysarg_t timeout_ms);

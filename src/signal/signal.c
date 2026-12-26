@@ -1,5 +1,6 @@
 #include "internal/pthread.h"
 #include "internal/syscall.h"
+#include "signal/internal.h"
 #include "unistd/internal.h"
 #include <errno.h>
 #include <signal.h>
@@ -18,15 +19,30 @@ static const char *const notes[NSIG] = {
     [SIGALRM] = "alarm",    [SIGTERM] = "terminate", [SIGCHLD] = "child",
     [SIGCONT] = "continue", [SIGTSTP] = "tstp",      [SIGTTIN] = "ttin",
     [SIGTTOU] = "ttou",     [SIGURG] = "urgent",     [SIGWINCH] = "winch",
+    [SIGKILL] = "kill",     [SIGXCPU] = "xcpu",      [SIGXFSZ] = "xfsz",
+    [SIGVTALRM] = "vtalrm", [SIGPROF] = "prof",      [SIGIO] = "io",
+    [SIGSYS] = "sys",
 };
 
 static struct sigaction actions[NSIG];
 static _Thread_local sigset_t blocked;
 static sigset_t pending;
 static int installed;
+/* Set when a handler ran on this thread. */
+static _Thread_local int caught;
 
 sigset_t __get_sigmask(void) { return blocked; }
 void __set_sigmask(sigset_t mask) { blocked = mask; }
+
+int __note_signal(const char *note, size_t len) {
+  for (int sig = 1; sig < NSIG; sig++)
+    if (notes[sig] && strlen(notes[sig]) == len &&
+        memcmp(notes[sig], note, len) == 0)
+      return sig;
+  return 0;
+}
+
+_Noreturn void __die(int sig) { __exit_note(notes[sig], strlen(notes[sig])); }
 
 static int valid(int sig) { return sig > 0 && sig < NSIG; }
 
@@ -41,7 +57,8 @@ static void deliver_pending(void) {
   }
 }
 
-/* Stopping is not supported, so the stop signals are ignored by default. */
+/* Stopping is not supported, so the stop signals are ignored by default.
+ * The kernel does the same with their notes. */
 static int ignored_by_default(int sig) {
   return sig == SIGCHLD || sig == SIGCONT || sig == SIGURG || sig == SIGWINCH ||
          sig == SIGTSTP || sig == SIGTTIN || sig == SIGTTOU;
@@ -56,13 +73,16 @@ static void deliver(int sig) {
   if (act.sa_handler == SIG_IGN)
     return;
   if (act.sa_handler == SIG_DFL) {
-    if (!ignored_by_default(sig))
-      _exit(128 + sig);
+    /* The program that started this one may have ignored the signal. */
+    if (!ignored_by_default(sig) &&
+        __noteact(notes[sig], __NOTE_READ) != __NOTE_IGNORE)
+      __die(sig);
     return;
   }
 
+  caught = 1;
   if (act.sa_flags & SA_RESETHAND)
-    actions[sig].sa_handler = SIG_DFL;
+    sigaction(sig, &(struct sigaction){.sa_handler = SIG_DFL}, NULL);
 
   sigset_t old = blocked;
   blocked |= act.sa_mask & ~UNBLOCKABLE;
@@ -78,19 +98,26 @@ static void deliver(int sig) {
   blocked = old;
 }
 
-static void on_note(const void *saved, const char *note, size_t len) {
+/* The instruction that caused one of these would only cause it again. */
+static int is_fault(int sig) {
+  return sig == SIGSEGV || sig == SIGFPE || sig == SIGILL || sig == SIGBUS;
+}
+
+static void on_note(struct __saved *saved, const char *note, size_t len) {
+  uint64_t start = (uint64_t)__sleep_unless;
+  if (saved->rip > start && saved->rip < (uint64_t)__sleep_unless_end)
+    saved->rip = start;
   int error = errno;
-  int sig = 1;
-  while (sig < NSIG && !(notes[sig] && strlen(notes[sig]) == len &&
-                         memcmp(notes[sig], note, len) == 0))
-    sig++;
-  if (sig == NSIG) /* a note that is no signal ends the process, as usual */
-    _exit(128 + SIGTERM);
+  int sig = __note_signal(note, len);
+  if (!sig) /* a note that is no signal ends the process, as usual */
+    __exit_note(note, len);
+  if (is_fault(sig) && blocked & BIT(sig))
+    __die(sig);
   deliver(sig);
   deliver_pending();
   errno = error;
   __noted(saved);
-  _exit(128 + SIGSEGV); /* noted only returns if the saved state is bad */
+  __die(SIGSEGV); /* noted only returns if the saved state is bad */
 }
 
 static int install(void) {
@@ -109,10 +136,23 @@ int sigaction(int sig, const struct sigaction *restrict act,
     return -1;
   }
   struct sigaction previous = actions[sig];
+  uint64_t action = __NOTE_READ;
   if (act) {
-    if (act->sa_handler != SIG_DFL && install() < 0)
+    int caught = act->sa_handler != SIG_DFL && act->sa_handler != SIG_IGN;
+    if (caught && install() < 0)
       return -1;
     actions[sig] = *act;
+    action = caught                       ? __NOTE_CATCH
+             : act->sa_handler == SIG_IGN ? __NOTE_IGNORE
+                                          : __NOTE_DEFAULT;
+  }
+  if (notes[sig]) {
+    int64_t before = __noteact(notes[sig], action);
+    if (before < 0)
+      return -1;
+    /* Ignored since before this program started. */
+    if (before == __NOTE_IGNORE && previous.sa_handler == SIG_DFL)
+      previous.sa_handler = SIG_IGN;
   }
   if (old)
     *old = previous;
@@ -131,7 +171,7 @@ int raise(int sig) {
     return -1;
   }
   if (sig == SIGKILL)
-    _exit(128 + sig);
+    __die(sig);
   if (sig != SIGSTOP) {
     deliver(sig);
     deliver_pending();
@@ -175,9 +215,7 @@ int kill(pid_t pid, int sig) {
 
   if (sig == 0)
     return getpgid(pid) < 0 ? -1 : 0;
-  if (sig == SIGKILL && !group)
-    return write_proc(pid, "/ctrl", "dead");
-  if (!notes[sig]) { /* SIGKILL to a group, SIGSTOP */
+  if (!notes[sig]) { /* SIGSTOP */
     errno = ENOSYS;
     return -1;
   }
@@ -258,15 +296,23 @@ int sigpending(sigset_t *set) {
   return 0;
 }
 
+int pause(void) {
+  caught = 0;
+  while (!caught)
+    __sleep_unless(1000 * 60 * 60, &caught);
+  errno = EINTR;
+  return -1;
+}
+
 int sigsuspend(const sigset_t *mask) {
   if (install() < 0)
     return -1;
   sigset_t old = blocked;
+  caught = 0;
   blocked = *mask & ~UNBLOCKABLE;
-  if (pending & ~blocked)
-    deliver_pending();
-  else
-    pause();
+  deliver_pending();
+  while (!caught)
+    __sleep_unless(1000 * 60 * 60, &caught);
   blocked = old;
   deliver_pending();
   errno = EINTR;

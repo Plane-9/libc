@@ -23,6 +23,11 @@ _Noreturn void __exit(int32_t code, uint32_t flags) {
   }
 }
 
+_Noreturn void __exit_note(const char *note, size_t len) {
+  __sys_exit_note(PTR(note), ARG(len));
+  __exit(1, 0); /* the kernel refused the note */
+}
+
 int64_t __write(uint32_t fd, const void *buf, size_t len, uint64_t offset) {
   return RET(__sys_write(ARG(fd), PTR(buf), ARG(len), ARG(offset)));
 }
@@ -182,6 +187,10 @@ int64_t __notify(void (*handler)(void)) {
 }
 
 int64_t __noted(const void *saved) { return RET(__sys_noted(PTR(saved))); }
+
+int64_t __noteact(const char *note, uint64_t action) {
+  return RET(__sys_noteact(STR(note), ARG(action)));
+}
 
 int64_t __tls(void *addr) { return RET(__sys_tls(PTR(addr))); }
 

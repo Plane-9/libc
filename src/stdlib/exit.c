@@ -1,5 +1,6 @@
 #include "internal/lock.h"
 #include "stdio/stdio.h"
+#include "unistd/internal.h"
 #include <signal.h>
 #include <stdlib.h>
 #include <unistd.h>
@@ -31,7 +32,7 @@ _Noreturn void exit(int status) {
 /* A handler may run, but abort does not return. */
 _Noreturn void abort(void) {
   raise(SIGABRT);
-  _exit(128 + SIGABRT);
+  __die(SIGABRT);
 }
 
 int atexit(void (*func)(void)) {

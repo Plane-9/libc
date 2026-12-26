@@ -7,10 +7,15 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
-#define KILLED (-1)
-
-static int encode(long code) {
-  return code == KILLED ? SIGKILL : (int)(code & 0xff) << 8;
+/* `end` is the exit code, followed by the note if one ended the child. */
+static int encode(const char *end) {
+  char *note;
+  long code = strtol(end, &note, 10);
+  if (*note != ' ')
+    return (int)(code & 0xff) << 8;
+  note++;
+  int sig = __note_signal(note, strcspn(note, "\n"));
+  return sig ? sig : SIGTERM;
 }
 
 /* A file with no such child to wait for does not exist. */
@@ -33,7 +38,7 @@ pid_t waitpid(pid_t pid, int *status, int options) {
   if (pid == 0 && (pid = -getpgrp()) > 0)
     return -1;
 
-  char path[48], text[48];
+  char path[48], text[__NOTE_MAX + 48];
   if (pid == -1) {
     strcpy(path, "/proc/self/wait/any");
     strcat(path, suffix);
@@ -51,7 +56,7 @@ pid_t waitpid(pid_t pid, int *status, int options) {
   if (!pid) /* they all still run */
     return 0;
   if (status)
-    *status = encode(strtol(end, NULL, 10));
+    *status = encode(end);
   return pid;
 }
 

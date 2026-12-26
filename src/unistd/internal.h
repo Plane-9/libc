@@ -11,3 +11,8 @@ int __in_group(gid_t gid);
 
 /* Takes the bits of the umask out of `mode`. */
 mode_t __masked(mode_t mode);
+
+/* Returns the signal a note stands for, or 0. */
+int __note_signal(const char *note, size_t len);
+/* Ends the process as the default action of `sig` does. */
+_Noreturn void __die(int sig);

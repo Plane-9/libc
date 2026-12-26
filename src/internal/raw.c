@@ -1,7 +1,13 @@
 #include "raw.h"
+#include "syscall.h"
 
 sysarg_t __sys_exit(sysarg_t code, sysarg_t flags) {
   return __syscall_ret(__syscall(SYS_EXIT, code, flags, 0, 0, 0, 0));
+}
+
+sysarg_t __sys_exit_note(sysarg_t note_ptr, sysarg_t note_len) {
+  return __syscall_ret(
+      __syscall(SYS_EXIT, 0, __EXIT_FLAGS_NOTE, 0, note_ptr, note_len, 0));
 }
 
 sysarg_t __sys_write(sysarg_t fd, sysarg_t buf, sysarg_t buf_len,
@@ -129,6 +135,11 @@ sysarg_t __sys_notify(sysarg_t handler) {
 
 sysarg_t __sys_noted(sysarg_t saved) {
   return __syscall_ret(__syscall(SYS_NOTED, saved, 0, 0, 0, 0, 0));
+}
+
+sysarg_t __sys_noteact(sysarg_t note_ptr, sysarg_t note_len, sysarg_t action) {
+  return __syscall_ret(
+      __syscall(SYS_NOTEACT, note_ptr, note_len, action, 0, 0, 0));
 }
 
 sysarg_t __sys_tls(sysarg_t addr) {

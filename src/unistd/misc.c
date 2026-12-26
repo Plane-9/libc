@@ -30,12 +30,6 @@ int usleep(useconds_t usec) {
   return __sleep(((uint64_t)usec + 999) / 1000) < 0 ? -1 : 0;
 }
 
-int pause(void) {
-  while (__sleep(1000 * 60 * 60) >= 0)
-    ;
-  return -1;
-}
-
 /* The kernel has no timers, so no alarm is ever scheduled. */
 unsigned int alarm(unsigned int seconds) {
   (void)seconds;

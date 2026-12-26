@@ -78,6 +78,7 @@ add_library(c STATIC
     src/termios/termios.c
     src/termios/ioctl.c
     src/signal/signal.c
+    src/signal/sleep.S
 
     src/wchar/multibyte.c
     src/wchar/wstring.c
