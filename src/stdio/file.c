@@ -1,5 +1,6 @@
 #include "internal/lock.h"
 #include "internal/syscall.h"
+#include "unistd/internal.h"
 #include <errno.h>
 #include <limits.h>
 #include <stdint.h>
@@ -497,7 +498,7 @@ static FILE *make_file(uint32_t fd, uint32_t fflags) {
   f->buffering_mode = tty ? _IOLBF : _IOFBF;
 
   __stat_t st;
-  if (tty || __fstat(fd, &st) < 0) {
+  if (tty || __fstat(fd, &st) < 0 || st.kind == __KIND_PIPE) {
     f->flags |= F_NOSEEK; /* tty, pipe or anything without a node */
   } else if (fflags & F_APPEND) {
     if (fflags & F_CANREAD)
@@ -523,7 +524,7 @@ FILE *fopen(const char *restrict filename, const char *restrict mode) {
     return NULL;
   }
 
-  int64_t fd = __open(filename, oflags);
+  int64_t fd = __open_mode(filename, oflags, __masked(0666));
   if (fd < 0)
     return NULL;
 

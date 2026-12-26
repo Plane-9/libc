@@ -1,12 +1,20 @@
 #include <fcntl.h>
+#include <stdarg.h>
 #include <string.h>
 #include <unistd.h>
 
 #include "internal/socket.h"
 #include "internal/syscall.h"
+#include "unistd/internal.h"
 
 int open(const char *path, int flags, ...) {
-  return (int)__open(path, (uint32_t)flags);
+  if (!(flags & O_CREAT))
+    return (int)__open(path, (uint32_t)flags);
+  va_list ap;
+  va_start(ap, flags);
+  mode_t mode = va_arg(ap, mode_t);
+  va_end(ap);
+  return (int)__open_mode(path, (uint32_t)flags, __masked(mode));
 }
 
 /* Offset -1 means the current file position. */

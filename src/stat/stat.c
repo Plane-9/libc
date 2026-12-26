@@ -38,22 +38,9 @@ int stat(const char *restrict path, struct stat *restrict buf) {
 
 int fstat(int fd, struct stat *buf) {
   __stat_t k;
-  int saved = errno;
-  if (__fstat((uint32_t)fd, &k) < 0) {
-    if (errno != EINVAL) /* EINVAL: a pipe, which has no node */
-      return -1;
-    errno = saved;
-    memset(buf, 0, sizeof *buf);
-    buf->st_mode = S_IFIFO | S_IRUSR | S_IWUSR;
-    buf->st_nlink = 1;
-    buf->st_blksize = 4096;
-    return 0;
-  }
+  if (__fstat((uint32_t)fd, &k) < 0)
+    return -1;
   convert(&k, buf);
-  /* The kernel reports the console as a plain file. */
-  if (isatty(fd))
-    buf->st_mode = (buf->st_mode & ~S_IFMT) | S_IFCHR;
-  errno = saved;
   return 0;
 }
 
@@ -114,12 +101,8 @@ int chmod(const char *path, mode_t mode) {
 }
 
 int fchmod(int fd, mode_t mode) {
-  __stat_t k;
-  if (__fstat((uint32_t)fd, &k) < 0)
-    return -1;
-  char path[32];
-  __join_num(path, "/proc/self/fd/", (unsigned)fd, "");
-  return chmod(path, mode);
+  __stat_changes_t c = {.mask = __SETSTAT_MODE, .mode = mode & 0777};
+  return __fsetstat((uint32_t)fd, &c) < 0 ? -1 : 0;
 }
 
 static mode_t file_mask = 022;
@@ -130,10 +113,10 @@ mode_t umask(mode_t mask) {
   return old;
 }
 
+mode_t __masked(mode_t mode) { return mode & 0777 & ~file_mask; }
+
 int mkdir(const char *path, mode_t mode) {
-  if (__create_dir(path) < 0)
-    return -1;
-  return chmod(path, mode & ~file_mask);
+  return __create_dir(path, __masked(mode)) < 0 ? -1 : 0;
 }
 
 int mkfifo(const char *path, mode_t mode) {

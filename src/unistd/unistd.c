@@ -10,7 +10,7 @@
 
 #define CONS_PATH "/dev/cons"
 
-/* "/proc/self/fd/<fd>". Stat and setstat follow it to the open file. */
+/* "/proc/self/fd/<fd>", a link to where the file was opened. */
 static void fd_path(int fd, char out[32]) {
   __join_num(out, "/proc/self/fd/", (unsigned)fd, "");
 }
@@ -20,8 +20,7 @@ static void fd_path(int fd, char out[32]) {
 int isatty(int fd) {
   __stat_t st;
   if (fd < 0 || __fstat((uint32_t)fd, &st) < 0) {
-    /* EINVAL: a pipe, which is open but has no node. */
-    errno = fd >= 0 && errno == EINVAL ? ENOTTY : EBADF;
+    errno = EBADF;
     return 0;
   }
   char link[32], target[sizeof CONS_PATH];
@@ -352,13 +351,8 @@ int chown(const char *path, uid_t owner, gid_t group) {
 }
 
 int fchown(int fd, uid_t owner, gid_t group) {
-  if (!is_open(fd)) {
-    errno = EBADF;
-    return -1;
-  }
-  char path[32];
-  fd_path(fd, path);
-  return chown(path, owner, group);
+  __stat_changes_t c = owner_changes(owner, group);
+  return __fsetstat((uint32_t)fd, &c) < 0 ? -1 : 0;
 }
 
 /* setstat always follows symlinks. */
@@ -378,13 +372,12 @@ int truncate(const char *path, off_t length) {
 }
 
 int ftruncate(int fd, off_t length) {
-  if (!is_open(fd)) {
-    errno = EBADF;
+  if (length < 0) {
+    errno = EINVAL;
     return -1;
   }
-  char path[32];
-  fd_path(fd, path);
-  return truncate(path, length);
+  __stat_changes_t c = {.mask = __SETSTAT_SIZE, .size = (uint64_t)length};
+  return __fsetstat((uint32_t)fd, &c) < 0 ? -1 : 0;
 }
 
 /* ---------- links and removal ---------- */

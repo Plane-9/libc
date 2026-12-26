@@ -33,6 +33,7 @@ typedef long unsigned int sysarg_t;
 #define SYS_CLOCK 33
 #define SYS_POLL 34
 #define SYS_FDFLAGS 35
+#define SYS_FSETSTAT 36
 
 sysarg_t __syscall(sysarg_t num, sysarg_t a, sysarg_t b, sysarg_t c, sysarg_t d,
                    sysarg_t e, sysarg_t f);
@@ -45,7 +46,8 @@ sysarg_t __sys_write(sysarg_t fd, sysarg_t buf, sysarg_t buf_len,
                      sysarg_t offset);
 sysarg_t __sys_read(sysarg_t fd, sysarg_t buf, sysarg_t buf_len,
                     sysarg_t offset);
-sysarg_t __sys_open(sysarg_t path_ptr, sysarg_t path_len, sysarg_t flags);
+sysarg_t __sys_open(sysarg_t path_ptr, sysarg_t path_len, sysarg_t flags,
+                    sysarg_t mode);
 sysarg_t __sys_close(sysarg_t fd);
 sysarg_t __sys_seek(sysarg_t fd, sysarg_t offset, sysarg_t whence);
 sysarg_t __sys_brk(sysarg_t addr);
@@ -71,6 +73,7 @@ sysarg_t __sys_exec(sysarg_t path_ptr, sysarg_t path_len, sysarg_t args_ptr,
                     sysarg_t args_len, sysarg_t env_ptr, sysarg_t env_len);
 sysarg_t __sys_setstat(sysarg_t path_ptr, sysarg_t path_len,
                        sysarg_t changes_ptr);
+sysarg_t __sys_fsetstat(sysarg_t fd, sysarg_t changes_ptr);
 sysarg_t __sys_futex(sysarg_t addr, sysarg_t op, sysarg_t value,
                      sysarg_t timeout_ns);
 sysarg_t __sys_notify(sysarg_t handler);

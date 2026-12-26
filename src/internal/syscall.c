@@ -32,7 +32,11 @@ int64_t __read(uint32_t fd, void *buf, size_t len, uint64_t offset) {
 }
 
 int64_t __open(const char *path, uint32_t flags) {
-  return RET(__sys_open(STR(path), ARG(flags)));
+  return RET(__sys_open(STR(path), ARG(flags), 0));
+}
+
+int64_t __open_mode(const char *path, uint32_t flags, uint32_t mode) {
+  return RET(__sys_open(STR(path), ARG(flags | __OPEN_FLAG_MODE), ARG(mode)));
 }
 
 int64_t __close(uint32_t fd) { return RET(__sys_close(ARG(fd))); }
@@ -97,8 +101,10 @@ int64_t __create_file(const char *path, int has_size, uint64_t size) {
   return create_packed(path, "file", &num[i], NULL);
 }
 
-int64_t __create_dir(const char *path) {
-  return create_packed(path, "dir", NULL, NULL);
+int64_t __create_dir(const char *path, uint32_t mode) {
+  char octal[] = {(char)('0' + (mode >> 6 & 7)), (char)('0' + (mode >> 3 & 7)),
+                  (char)('0' + (mode & 7)), '\0'};
+  return create_packed(path, "dir", octal, NULL);
 }
 
 int64_t __create_symlink(const char *path, const char *target) {
@@ -160,6 +166,10 @@ int64_t __rfork(uint32_t flags, void *stack) {
 
 int64_t __setstat(const char *path, const __stat_changes_t *changes) {
   return RET(__sys_setstat(STR(path), PTR(changes)));
+}
+
+int64_t __fsetstat(uint32_t fd, const __stat_changes_t *changes) {
+  return RET(__sys_fsetstat(ARG(fd), PTR(changes)));
 }
 
 int64_t __futex(const volatile uint32_t *addr, uint32_t op, uint32_t value,

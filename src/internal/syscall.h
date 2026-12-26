@@ -10,6 +10,7 @@
 #define __OPEN_FLAG_APPEND 16
 #define __OPEN_FLAG_EXCL 32
 #define __OPEN_FLAG_CLOEXEC 64
+#define __OPEN_FLAG_MODE 128
 
 #define __FUTEX_OPS_WAIT 0
 #define __FUTEX_OPS_WAKE 1
@@ -106,6 +107,8 @@ int64_t __write(uint32_t fd, const void *buf, size_t len, uint64_t offset);
 int64_t __read(uint32_t fd, void *buf, size_t len, uint64_t offset);
 
 int64_t __open(const char *path, uint32_t flags);
+/* Like __open, with the permissions of a file it creates. */
+int64_t __open_mode(const char *path, uint32_t flags, uint32_t mode);
 int64_t __close(uint32_t fd);
 /* Returns the new position; whence is SEEK_SET, SEEK_CUR or SEEK_END. */
 int64_t __seek(uint32_t fd, int64_t offset, int whence);
@@ -118,7 +121,7 @@ size_t __argv_pack(const char *const *argv, char *buf, size_t cap);
 
 int64_t __create(const char *path, const char *args, size_t args_len);
 int64_t __create_file(const char *path, int has_size, uint64_t size);
-int64_t __create_dir(const char *path);
+int64_t __create_dir(const char *path, uint32_t mode);
 int64_t __create_symlink(const char *path, const char *target);
 int64_t __create_attachment(const char *path, const char *provider,
                             const char *args);
@@ -141,6 +144,7 @@ int64_t __munmap(void *addr, size_t len);
 int64_t __rfork(uint32_t flags, void *stack);
 
 int64_t __setstat(const char *path, const __stat_changes_t *changes);
+int64_t __fsetstat(uint32_t fd, const __stat_changes_t *changes);
 
 int64_t __futex(const volatile uint32_t *addr, uint32_t op, uint32_t value,
                 uint64_t timeout_ns);

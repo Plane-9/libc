@@ -14,8 +14,10 @@ sysarg_t __sys_read(sysarg_t fd, sysarg_t buf, sysarg_t buf_len,
   return __syscall_ret(__syscall(SYS_READ, fd, buf, buf_len, offset, 0, 0));
 }
 
-sysarg_t __sys_open(sysarg_t path_ptr, sysarg_t path_len, sysarg_t flags) {
-  return __syscall_ret(__syscall(SYS_OPEN, path_ptr, path_len, flags, 0, 0, 0));
+sysarg_t __sys_open(sysarg_t path_ptr, sysarg_t path_len, sysarg_t flags,
+                    sysarg_t mode) {
+  return __syscall_ret(
+      __syscall(SYS_OPEN, path_ptr, path_len, flags, mode, 0, 0));
 }
 
 sysarg_t __sys_close(sysarg_t fd) {
@@ -110,6 +112,10 @@ sysarg_t __sys_setstat(sysarg_t path_ptr, sysarg_t path_len,
                        sysarg_t changes_ptr) {
   return __syscall_ret(
       __syscall(SYS_SETSTAT, path_ptr, path_len, changes_ptr, 0, 0, 0));
+}
+
+sysarg_t __sys_fsetstat(sysarg_t fd, sysarg_t changes_ptr) {
+  return __syscall_ret(__syscall(SYS_FSETSTAT, fd, changes_ptr, 0, 0, 0, 0));
 }
 
 sysarg_t __sys_futex(sysarg_t addr, sysarg_t op, sysarg_t value,
